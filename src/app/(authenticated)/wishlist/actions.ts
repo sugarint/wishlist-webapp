@@ -33,8 +33,9 @@ export async function addItemAction(
 
   let finalUrl: string;
   let extracted: Awaited<ReturnType<typeof extractListingFromUrl>>["extracted"];
+  let pageReadOk: boolean;
   try {
-    ({ finalUrl, extracted } = await extractListingFromUrl(rawUrl));
+    ({ finalUrl, extracted, pageReadOk } = await extractListingFromUrl(rawUrl));
   } catch (error) {
     return { error: error instanceof UnsafeUrlError ? error.message : "That link didn't look right." };
   }
@@ -77,7 +78,12 @@ export async function addItemAction(
     });
   }
 
-  await discoverAdditionalStores(db, item, extracted, finalUrl);
+  if (pageReadOk) {
+    // Only search for other stores when we actually read real product
+    // data off the page — searching with a URL-slug guess returns
+    // unrelated products from random stores, not the same item.
+    await discoverAdditionalStores(db, item, extracted, finalUrl);
+  }
 
   revalidatePath("/wishlist");
   return OK;

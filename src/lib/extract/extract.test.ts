@@ -73,6 +73,18 @@ describe("extractProduct", () => {
     expect(result.onSale).toBe(false);
   });
 
+  it("drops a trailing numeric product-ID segment from the slug-derived title", () => {
+    // Found via real testing: cos.com blocks the read (Akamai, 403), and
+    // its slugs end in a bare numeric SKU ("...-black-1248999001") that
+    // would otherwise show up as a fake "word" in the fallback title.
+    const result = extractProduct(
+      "",
+      "https://www.cos.com/en-gb/women/womenswear/trousers/wideleg/product/wide-leg-tailored-twill-trousers-black-1248999001",
+    );
+
+    expect(result.title).toBe("Wide Leg Tailored Twill Trousers Black");
+  });
+
   it("uses the <title> tag when JSON-LD and Open Graph are both absent", () => {
     const html = "<html><head><title>Plain Title Page</title></head><body></body></html>";
     const result = extractProduct(html, "https://plain.example/item");

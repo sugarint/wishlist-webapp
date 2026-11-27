@@ -78,7 +78,10 @@ function titleFromSlug(pageUrl: string): string | undefined {
   const words = slug
     .replace(/\.(html?|php|aspx?)$/i, "")
     .split(/[-_]+/)
-    .filter(Boolean);
+    // Drop purely-numeric segments (SKU/product-ID codes like
+    // "1248999001" tacked onto the end of the slug) — not real words,
+    // and they'd otherwise end up looking like part of the title.
+    .filter((word) => word.length > 0 && !/^\d+$/.test(word));
   if (words.length === 0) return undefined;
 
   return words
