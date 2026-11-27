@@ -37,6 +37,39 @@ describe("extractProduct", () => {
     expect(result.onSale).toBe(true);
   });
 
+  it("resolves a ProductGroup's hasVariant to the specific variant the URL's ?variant= points at, and reads a StrikethroughPrice as the original price", () => {
+    // Found via real testing on skims.com: a Shopify ProductGroup node
+    // has no offers of its own — only a hasVariant array of per-size
+    // Product nodes, each with its own gtin and offer. The real price is
+    // on `offer.price`; `priceSpecification` with priceType
+    // StrikethroughPrice is the pre-sale price being crossed out, not
+    // the current one (the two were getting swapped before this fix).
+    const html = loadFixture("jsonld-product-group.html");
+    const result = extractProduct(
+      html,
+      "https://store.example/products/bra-clay?variant=222222",
+    );
+
+    expect(result.title).toBe("Teardrop Push-Up Bra | Clay");
+    expect(result.brand).toBe("Example Shapewear");
+    // The 34B variant's gtin, not the 30A one that's first in the array.
+    expect(result.gtin).toBe("198310611099");
+    expect(result.price).toBe(47.6);
+    expect(result.originalPrice).toBe(68.0);
+    expect(result.currency).toBe("GBP");
+    expect(result.onSale).toBe(true);
+  });
+
+  it("falls back to the first variant with a usable offer when the URL has no matching ?variant=", () => {
+    const html = loadFixture("jsonld-product-group.html");
+    const result = extractProduct(html, "https://store.example/products/bra-clay");
+
+    // Falls back to the first (30A) variant's gtin when nothing in the
+    // URL narrows it down.
+    expect(result.gtin).toBe("198310611358");
+    expect(result.price).toBe(47.6);
+  });
+
   it("falls back to Open Graph / product meta tags when there's no usable JSON-LD", () => {
     const html = loadFixture("opengraph-only.html");
     const result = extractProduct(html, "https://mugsandmore.example/products/ceramic-mug");

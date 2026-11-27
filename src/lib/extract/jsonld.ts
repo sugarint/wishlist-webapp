@@ -70,9 +70,18 @@ function productNodeToExtracted(
   const title = firstNonEmptyString(node.name);
   const brand = extractBrand(node.brand);
   const image = resolveUrl(extractImage(node.image), pageUrl);
-  const gtin = extractGtin(node);
 
-  const offer = pickOffer(node.offers);
+  // A schema.org ProductGroup (common on Shopify: one JSON-LD node per
+  // product page, with no offers of its own — instead a hasVariant array
+  // of per-size/colour Product nodes, each with its own offer and gtin).
+  // Pick the variant the pasted URL actually points at (its own offer
+  // carries a ?variant=<id> that matches the page URL's), falling back to
+  // the first variant with a usable offer when that match can't be made.
+  const variant = selectVariant(node, pageUrl);
+  const offerSource = variant ?? node;
+
+  const gtin = extractGtin(offerSource) ?? extractGtin(node);
+  const offer = pickOffer(offerSource.offers);
   const { price, originalPrice, currency } = offer
     ? extractPriceInfo(offer)
     : { price: undefined, originalPrice: undefined, currency: undefined };
@@ -88,6 +97,53 @@ function productNodeToExtracted(
     currency,
     availability,
   };
+}
+
+/**
+ * Resolves a ProductGroup's hasVariant array (schema.org calls these
+ * "variants" of the group — e.g. size/colour) to the one specific variant
+ * the pasted URL is for. Returns undefined when the node has no variants
+ * at all (a plain Product node), which leaves productNodeToExtracted's
+ * fallback to the node itself unchanged.
+ */
+function selectVariant(node: JsonLdNode, pageUrl: string): JsonLdNode | undefined {
+  const raw = node.hasVariant;
+  const variants = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === "object"
+      ? [raw]
+      : [];
+  const candidates = variants.filter(
+    (v): v is JsonLdNode => Boolean(v) && typeof v === "object",
+  );
+  if (candidates.length === 0) return undefined;
+
+  const targetVariantId = variantQueryParam(pageUrl);
+  if (targetVariantId) {
+    const matched = candidates.find((v) => offerUrlOf(v)?.includes(targetVariantId));
+    if (matched) return matched;
+  }
+
+  return candidates.find((v) => v.offers !== undefined) ?? candidates[0];
+}
+
+function variantQueryParam(pageUrl: string): string | undefined {
+  try {
+    return new URL(pageUrl).searchParams.get("variant") ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function offerUrlOf(variant: JsonLdNode): string | undefined {
+  const offers = variant.offers;
+  const list = Array.isArray(offers) ? offers : offers ? [offers] : [];
+  for (const o of list) {
+    if (o && typeof o === "object" && typeof (o as JsonLdNode).url === "string") {
+      return (o as JsonLdNode).url as string;
+    }
+  }
+  return undefined;
 }
 
 function extractBrand(rawBrand: unknown): string | undefined {
@@ -212,9 +268,18 @@ function extractPriceInfo(offer: JsonLdNode): {
         if (value === undefined) continue;
 
         const priceType = firstNonEmptyString(comp.priceType) ?? "";
-        if (/SalePrice/i.test(priceType)) {
+        if (/SalePrice|CurrentPrice|FinalPrice/i.test(priceType)) {
           price = value;
-        } else if (/ListPrice|RegularPrice/i.test(priceType)) {
+        } else if (
+          /ListPrice|RegularPrice|StrikethroughPrice|ComparisonPrice|OriginalPrice|MSRP/i.test(
+            priceType,
+          )
+        ) {
+          // "Strikethrough"/"Comparison"/etc. all mean the same thing in
+          // practice: the higher reference price shown crossed out next to
+          // the real one (found via real testing on skims.com's Shopify
+          // JSON-LD, which tags it StrikethroughPrice) — definitely the
+          // *original* price, not the current one.
           originalPrice = value;
         } else if (price === undefined) {
           price = value;

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Fallback Title</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org/",
+        "@type": "ProductGroup",
+        "name": "Teardrop Push-Up Bra | Clay",
+        "brand": { "@type": "Brand", "name": "Example Shapewear" },
+        "productGroupID": "BA-PLG-9214",
+        "variesBy": ["https://schema.org/size"],
+        "image": "https://cdn.example.com/bra-clay.jpg",
+        "hasVariant": [
+          {
+            "@type": "Product",
+            "name": "Teardrop Push-Up Bra | Clay | 30 A",
+            "gtin": "198310611358",
+            "sku": "BA-PLG-9214-CLY-30A",
+            "offers": {
+              "@type": "Offer",
+              "availability": "https://schema.org/InStock",
+              "price": 47.6,
+              "priceCurrency": "GBP",
+              "url": "https://store.example/products/bra-clay?variant=111111",
+              "priceSpecification": {
+                "@type": "UnitPriceSpecification",
+                "price": "68.0",
+                "priceCurrency": "GBP",
+                "priceType": "https://schema.org/StrikethroughPrice"
+              }
+            }
+          },
+          {
+            "@type": "Product",
+            "name": "Teardrop Push-Up Bra | Clay | 34 B",
+            "gtin": "198310611099",
+            "sku": "BA-PLG-9214-CLY-34B",
+            "offers": {
+              "@type": "Offer",
+              "availability": "https://schema.org/InStock",
+              "price": 47.6,
+              "priceCurrency": "GBP",
+              "url": "https://store.example/products/bra-clay?variant=222222",
+              "priceSpecification": {
+                "@type": "UnitPriceSpecification",
+                "price": "68.0",
+                "priceCurrency": "GBP",
+                "priceType": "https://schema.org/StrikethroughPrice"
+              }
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <h1>Teardrop Push-Up Bra</h1>
+  </body>
+</html>
