@@ -4,6 +4,7 @@ import type { ItemRow } from "@/lib/supabase/database.types";
 import type { ExtractedProduct } from "@/lib/extract";
 import { reserveSerpApiCall } from "@/lib/db/apiUsage";
 import { searchGoogleShopping } from "./serpapi";
+import { buildSearchQuery } from "./buildSearchQuery";
 import { createListing } from "@/lib/db/listings";
 import { recordPriceHistory } from "@/lib/db/priceHistory";
 
@@ -26,7 +27,7 @@ export async function discoverAdditionalStores(
     const allowed = await reserveSerpApiCall();
     if (!allowed) return; // Monthly safety limit reached.
 
-    const query = (extracted.gtin ?? `${extracted.brand ?? ""} ${extracted.title}`).trim();
+    const query = buildSearchQuery(extracted);
     if (!query) return;
 
     const offers = await searchGoogleShopping(query);
