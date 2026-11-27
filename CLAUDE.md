@@ -116,6 +116,17 @@ npm run test     # Vitest — the extraction module's unit tests
   (SerpApi's API supports one) to stay within the 250/month free plan —
   see the comment in `src/lib/discover/parse.ts` for the response-shape
   trade-off that follows from that.
+- **Google Shopping's own ranking is noisy, not just the query text.**
+  Confirmed by re-running the identical query back to back with caching
+  off: correctly brand-matched once, unrelated products the next time.
+  `buildSearchQuery.ts` avoids the query patterns that are *reliably*
+  bad (a bare GTIN as the whole query — the spec's barcode-first idea
+  doesn't actually work against this search endpoint), but the real
+  safeguard is `filterPlausibleOffers.ts`, which drops any discovered
+  offer whose own title doesn't mention the known brand — validating
+  results rather than trusting Google's ranking to be deterministic.
+  The spec's own "Not the same item?" removal button is still there for
+  whatever slips through (e.g. a wrong product from the *same* brand).
 - **SSRF guard (`src/lib/security/ssrf.ts`) validates the URL being
   fetched, not where it might redirect to afterwards** — `fetch`'s
   `redirect: "follow"` doesn't re-check each hop. Flagged as a known

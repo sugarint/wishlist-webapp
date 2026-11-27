@@ -23,6 +23,7 @@ describe("parseShoppingResults", () => {
       {
         storeName: "Example Store",
         url: "https://store.example/kettle",
+        title: "Wireless Kettle",
         price: 44.99,
         originalPrice: 59.99,
         currency: "GBP",
@@ -60,7 +61,7 @@ describe("parseShoppingResults", () => {
     expect(offers[0].storeName).toBe("Good Store");
   });
 
-  it("caps results at 5 even when SerpApi returns more", () => {
+  it("returns every valid result uncapped (capping happens downstream, after relevance filtering)", () => {
     const shopping_results = Array.from({ length: 8 }, (_, i) => ({
       source: `Store ${i}`,
       link: `https://store${i}.example/product`,
@@ -69,7 +70,7 @@ describe("parseShoppingResults", () => {
 
     const offers = parseShoppingResults({ shopping_results });
 
-    expect(offers).toHaveLength(5);
+    expect(offers).toHaveLength(8);
   });
 
   it("returns an empty array for a missing or malformed shopping_results field", () => {

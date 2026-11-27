@@ -18,15 +18,24 @@ import type { ExtractedProduct } from "@/lib/extract";
  * 3. A literal "|" in the title (common Shopify convention for
  *    "Name | Variant") — stripping it out measurably fixed matching.
  *
- * What *does* work well: a clean brand+title text query with the GTIN
- * appended as a supplementary token, e.g.
+ * 4. An ALL-CAPS title (common: plenty of sites store the JSON-LD `name`
+ *    in shouting case) also measurably breaks matching — the exact same
+ *    query, differing only in case ("SKIMS ULTIMATE TEARDROP..." vs
+ *    "SKIMS Ultimate Teardrop..."), returned totally unrelated bras from
+ *    random brands in the former and correctly SKIMS-branded results in
+ *    the latter. So this also title-cases a shouting-case title.
+ *
+ * What *does* work well: a clean, normal-case brand+title text query
+ * with the GTIN appended as a supplementary token, e.g.
  * "SKIMS Ultimate Teardrop Push-Up Bra Clay 198310611099" — so that's
  * the shape this builds. Returns "" if there's truly nothing to search
  * with (title should always be non-empty per extractProduct, so this is
  * mostly a defensive fallback).
  */
 export function buildSearchQuery(extracted: ExtractedProduct): string {
-  const cleanTitle = extracted.title.replace(/\|/g, " ").replace(/\s+/g, " ").trim();
+  const cleanTitle = normalizeCase(
+    extracted.title.replace(/\|/g, " ").replace(/\s+/g, " ").trim(),
+  );
   if (!cleanTitle) return "";
 
   const brand = extracted.brand?.trim();
@@ -34,8 +43,21 @@ export function buildSearchQuery(extracted: ExtractedProduct): string {
     brand && cleanTitle.toLowerCase().includes(brand.toLowerCase()),
   );
 
-  const base = brand && !titleAlreadyHasBrand ? `${brand} ${cleanTitle}` : cleanTitle;
+  const base = brand && !titleAlreadyHasBrand
+    ? `${normalizeCase(brand)} ${cleanTitle}`
+    : cleanTitle;
   const withGtin = extracted.gtin ? `${base} ${extracted.gtin}` : base;
 
   return withGtin.replace(/\s+/g, " ").trim();
+}
+
+/** Title-cases a shouting-case ("ALL CAPS") string; leaves anything else alone. */
+function normalizeCase(text: string): string {
+  const isShouting = text.length > 0 && text === text.toUpperCase() && text !== text.toLowerCase();
+  if (!isShouting) return text;
+
+  return text
+    .split(" ")
+    .map((word) => (word.length > 0 ? word[0] + word.slice(1).toLowerCase() : word))
+    .join(" ");
 }

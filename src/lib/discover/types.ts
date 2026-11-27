@@ -4,6 +4,9 @@ import { z } from "zod";
 export const discoveredOfferSchema = z.object({
   storeName: z.string().trim().min(1),
   url: z.string().trim().min(1),
+  /** The result's own title, kept only to sanity-check relevance (see
+   * filterPlausibleOffers) — not shown in the UI. */
+  title: z.string().trim().min(1).optional(),
   price: z.number().positive().finite().optional(),
   originalPrice: z.number().positive().finite().optional(),
   currency: z.string().length(3).optional(),

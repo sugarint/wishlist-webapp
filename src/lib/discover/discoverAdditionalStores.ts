@@ -5,17 +5,23 @@ import type { ExtractedProduct } from "@/lib/extract";
 import { reserveSerpApiCall } from "@/lib/db/apiUsage";
 import { searchGoogleShopping } from "./serpapi";
 import { buildSearchQuery } from "./buildSearchQuery";
+import { filterPlausibleOffers } from "./filterPlausibleOffers";
 import { createListing } from "@/lib/db/listings";
 import { recordPriceHistory } from "@/lib/db/priceHistory";
+
+const MAX_LISTINGS = 5;
 
 /**
  * Searches for the same product at other stores (one SerpApi call) and
  * saves up to 5 more listings, deduped against the store already saved
- * from the pasted link. Never throws: a failure here (monthly limit
- * reached, network error, bad response) just means fewer stores get
- * discovered automatically — "Add another store" on the item page covers
- * the rest, per the spec's safety net. It must never block the item that
- * was already saved.
+ * from the pasted link and filtered for plausibility (see
+ * filterPlausibleOffers — Google's shopping results for a given query
+ * aren't reliably consistent run to run, so this validates what comes
+ * back rather than trusting it outright). Never throws: a failure here
+ * (monthly limit reached, network error, bad response, everything
+ * filtered out) just means fewer stores get discovered automatically —
+ * "Add another store" on the item page covers the rest, per the spec's
+ * safety net. It must never block the item that was already saved.
  */
 export async function discoverAdditionalStores(
   db: DbClient,
@@ -33,8 +39,9 @@ export async function discoverAdditionalStores(
     const offers = await searchGoogleShopping(query);
     const pastedHost = hostnameOf(pastedUrl);
     const deduped = offers.filter((offer) => hostnameOf(offer.url) !== pastedHost);
+    const plausible = filterPlausibleOffers(deduped, extracted).slice(0, MAX_LISTINGS);
 
-    for (const offer of deduped) {
+    for (const offer of plausible) {
       const hasPrice = offer.price !== undefined;
 
       const listing = await createListing(db, {

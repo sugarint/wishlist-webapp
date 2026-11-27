@@ -54,4 +54,28 @@ describe("buildSearchQuery", () => {
 
     expect(query).toBe("Wide Leg Tailored Twill Trousers");
   });
+
+  it("title-cases a shouting-case (ALL CAPS) title and brand", () => {
+    // Found via real testing: the identical query differing only in case
+    // ("SKIMS ULTIMATE TEARDROP..." vs "SKIMS Ultimate Teardrop...")
+    // returned unrelated bras from random brands in the former and
+    // correctly SKIMS-branded results in the latter.
+    const query = buildSearchQuery(
+      product({
+        title: "SKIMS ULTIMATE TEARDROP PUSH-UP BRA | CLAY",
+        brand: "SKIMS",
+        gtin: "198310611099",
+      }),
+    );
+
+    expect(query).toBe("Skims Ultimate Teardrop Push-up Bra Clay 198310611099");
+  });
+
+  it("leaves ordinary mixed-case text alone (doesn't mangle things like model numbers)", () => {
+    const query = buildSearchQuery(
+      product({ title: "AirPods Pro 2nd Generation", brand: "Apple" }),
+    );
+
+    expect(query).toBe("Apple AirPods Pro 2nd Generation");
+  });
 });

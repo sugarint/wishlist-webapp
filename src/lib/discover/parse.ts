@@ -1,8 +1,6 @@
 import { toPrice, firstNonEmptyString } from "@/lib/extract/shared";
 import { discoveredOfferSchema, type DiscoveredOffer } from "./types";
 
-const MAX_RESULTS = 5;
-
 /**
  * Pure parser, kept separate (and free of the "server-only" import) so
  * it's unit-testable without a live API key.
@@ -15,6 +13,11 @@ const MAX_RESULTS = 5;
  * merchant `link` when present and falls back to `product_link` — not
  * perfectly "direct" in that case, but still a working product link rather
  * than nothing. Results with no usable URL at all are dropped.
+ *
+ * Returns every valid result, uncapped — discoverAdditionalStores applies
+ * filterPlausibleOffers() and the "keep up to 5" limit afterwards, since
+ * filtering needs the full candidate list to work with (capping here
+ * first could throw away the results that would've survived filtering).
  */
 export function parseShoppingResults(raw: unknown): DiscoveredOffer[] {
   if (!raw || typeof raw !== "object") return [];
@@ -37,6 +40,7 @@ export function parseShoppingResults(raw: unknown): DiscoveredOffer[] {
     const candidate = {
       storeName,
       url,
+      title: firstNonEmptyString(item.title),
       price,
       originalPrice,
       currency: "GBP" as const, // Search is region-locked to gl=uk; SerpApi doesn't give a reliable per-item currency field here.
@@ -45,8 +49,6 @@ export function parseShoppingResults(raw: unknown): DiscoveredOffer[] {
 
     const parsed = discoveredOfferSchema.safeParse(candidate);
     if (parsed.success) offers.push(parsed.data);
-
-    if (offers.length >= MAX_RESULTS) break;
   }
 
   return offers;
