@@ -4,9 +4,8 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
-import { assertPublicHttpUrl, UnsafeUrlError } from "@/lib/security/ssrf";
-import { fetchPage, FetchPageError } from "@/lib/extract/fetchPage";
-import { extractProduct } from "@/lib/extract";
+import { extractListingFromUrl, UnsafeUrlError } from "@/lib/addStore/extractListingFromUrl";
+import { discoverAdditionalStores } from "@/lib/discover/discoverAdditionalStores";
 import { createItem, setItemStatus, updateNote } from "@/lib/db/items";
 import { createListing, setManualPrice } from "@/lib/db/listings";
 import { recordPriceHistory } from "@/lib/db/priceHistory";
@@ -32,27 +31,14 @@ export async function addItemAction(
     return { error: "Paste a product link first." };
   }
 
-  let url: URL;
+  let finalUrl: string;
+  let extracted: Awaited<ReturnType<typeof extractListingFromUrl>>["extracted"];
   try {
-    url = await assertPublicHttpUrl(rawUrl);
+    ({ finalUrl, extracted } = await extractListingFromUrl(rawUrl));
   } catch (error) {
     return { error: error instanceof UnsafeUrlError ? error.message : "That link didn't look right." };
   }
 
-  let html = "";
-  let finalUrl = url.toString();
-  try {
-    const page = await fetchPage(url.toString());
-    html = page.html;
-    finalUrl = page.finalUrl;
-  } catch (error) {
-    // Couldn't read the page (blocked, timed out, etc). Fall through and
-    // save the item anyway with whatever little we know, rather than
-    // failing the whole add — the user can fill in the rest by hand.
-    if (!(error instanceof FetchPageError)) throw error;
-  }
-
-  const extracted = extractProduct(html, finalUrl);
   const db = await createClient();
 
   const item = await createItem(db, {
@@ -90,6 +76,8 @@ export async function addItemAction(
       on_sale: extracted.onSale,
     });
   }
+
+  await discoverAdditionalStores(db, item, extracted, finalUrl);
 
   revalidatePath("/wishlist");
   return OK;

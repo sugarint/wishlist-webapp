@@ -5,11 +5,12 @@ show every price with the best one highlighted, watch for price drops, and
 give you a shareable list. Personal project for friends and family, UK
 first. Full product spec: [docs/SPEC.md](docs/SPEC.md).
 
-**Build status:** Step 1, "Foundation", is done — project scaffold, auth,
-Supabase schema/RLS, and the paste-link → extract → save-item flow with a
-plain `/wishlist` + `/archive` UI. Not yet built (see docs/SPEC.md §7 for
-the full order): SerpApi multi-store discovery, daily price-tracking cron,
-sharing, email alerts, and the design pass.
+**Build status:** Steps 1–2 are done — project scaffold, auth, Supabase
+schema/RLS, the paste-link → extract → save-item flow, and SerpApi
+multi-store discovery with a `/wishlist` list (every store shown, best
+price highlighted) + `/item/[id]` detail page (remove/add store) +
+`/archive`. Not yet built (see docs/SPEC.md §7 for the full order): daily
+price-tracking cron, sharing, email alerts, and the design pass.
 
 ## Stack
 
@@ -38,37 +39,56 @@ src/
     actions.ts                  sign-out server action
     auth/callback/route.ts      OAuth + magic-link code exchange
     (authenticated)/            route group sharing one layout, doesn't
-                                 affect the URL (still /wishlist, /archive)
+                                 affect the URL (still /wishlist, /archive,
+                                 /item/[id])
       layout.tsx                 nav + sign-out, re-checks the session
       wishlist/{page,actions}.tsx
       archive/{page,actions}.tsx
+      item/[id]/{page,actions}.tsx  detail page: all stores, remove a
+                                  wrong one, "add another store" by hand
   components/                   small, presentational; call server actions,
                                  never touch the DB directly
     auth/                        SignInForm, SignOutButton
-    PasteBox.tsx, ItemCard.tsx, NoteEditor.tsx, ManualPriceInput.tsx
+    PasteBox.tsx, AddStoreForm.tsx, ItemCard.tsx, NoteEditor.tsx,
+    ManualPriceInput.tsx
   lib/
     supabase/                    client.ts (browser), server.ts (SSR),
                                   middleware.ts (cookie refresh, used by
                                   proxy.ts), auth.ts (getCurrentUser /
-                                  requireUser via getClaims()),
+                                  requireUser via getClaims()), admin.ts
+                                  (service-role client, api_usage only),
                                   database.types.ts
     db/                           data access layer (items/listings/
-                                  priceHistory) — the only code that talks
-                                  to Supabase tables; swap the design
-                                  without touching this
+                                  priceHistory/apiUsage) — the only code
+                                  that talks to Supabase tables; swap the
+                                  design without touching this
     extract/                      product extraction, pure + unit-tested:
-                                  jsonld.ts -> opengraph.ts -> <title>
-                                  fallback (index.ts ties them together).
-                                  fetchPage.ts is kept separate (imports
-                                  server-only, which breaks under Vitest)
+                                  jsonld.ts -> opengraph.ts -> <title>/
+                                  URL-slug fallback (index.ts ties them
+                                  together). fetchPage.ts is kept separate
+                                  (imports server-only, which breaks under
+                                  Vitest)
+    discover/                     SerpApi Google Shopping: parse.ts (pure,
+                                  unit-tested), serpapi.ts (network call),
+                                  discoverAdditionalStores.ts (orchestrates
+                                  the search + saves up to 5 listings,
+                                  never throws — a failed search just means
+                                  fewer stores found)
+    addStore/extractListingFromUrl.ts  the validate->fetch->extract
+                                  pipeline shared between "paste one link"
+                                  (new item) and "add another store"
+                                  (existing item)
     security/ssrf.ts              blocks non-http(s) / private-network URLs
+    format.ts                     formatPrice() — shared by ItemCard and
+                                  the item detail page
   proxy.ts                        refreshes the auth cookie every request;
                                   redirects signed-out users off protected
                                   routes (defense in depth: every action
                                   and the (authenticated) layout also
                                   re-check the session themselves)
-supabase/migrations/              3 SQL files: schema, RLS, profile trigger
-  — run by hand via the Supabase SQL editor (no CLI required)
+supabase/migrations/              4 SQL files: schema, RLS, profile
+  trigger, try_increment_api_usage() — run by hand via the Supabase SQL
+  editor (no CLI required)
 ```
 
 ## Commands
@@ -87,7 +107,15 @@ npm run test     # Vitest — the extraction module's unit tests
   in depth — the Postgres policies in `supabase/migrations/*_rls.sql` are
   what actually stop one user reading another's data.
 - **`api_usage` has RLS enabled with zero policies.** Only the service
-  role (used starting with the SerpApi step) can touch it.
+  role touches it, via `try_increment_api_usage()` — a single atomic
+  "insert or increment, but only below the limit" SQL function, so there's
+  no read-then-write race between checking the monthly cap and counting a
+  call. Called from `src/lib/db/apiUsage.ts`.
+- **SerpApi costs exactly one call per add.** `discoverAdditionalStores`
+  deliberately doesn't make a second per-store "get direct link" call
+  (SerpApi's API supports one) to stay within the 250/month free plan —
+  see the comment in `src/lib/discover/parse.ts` for the response-shape
+  trade-off that follows from that.
 - **SSRF guard (`src/lib/security/ssrf.ts`) validates the URL being
   fetched, not where it might redirect to afterwards** — `fetch`'s
   `redirect: "follow"` doesn't re-check each hop. Flagged as a known

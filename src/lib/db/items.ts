@@ -21,6 +21,22 @@ export async function createItem(
   return data as ItemRow;
 }
 
+export async function getItemWithListings(
+  db: DbClient,
+  userId: string,
+  itemId: string,
+): Promise<ItemWithListings | null> {
+  const { data, error } = await db
+    .from("items")
+    .select("*, listings(*)")
+    .eq("id", itemId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data as ItemWithListings | null;
+}
+
 export async function listItemsByStatus(
   db: DbClient,
   userId: string,

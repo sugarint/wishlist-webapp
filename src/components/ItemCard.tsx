@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import type { ItemWithListings } from "@/lib/supabase/database.types";
+import { formatPrice } from "@/lib/format";
 import { NoteEditor } from "./NoteEditor";
-import { ManualPriceInput } from "./ManualPriceInput";
 
 export function ItemCard({
   item,
@@ -10,9 +11,10 @@ export function ItemCard({
   item: ItemWithListings;
   actionSlot: ReactNode;
 }) {
-  // Step 1 only ever saves one (pasted) listing per item; multi-store
-  // discovery is a later build step.
-  const listing = item.listings[0];
+  const pricedListings = item.listings.filter((l) => l.price != null);
+  const bestPrice = pricedListings.length
+    ? Math.min(...pricedListings.map((l) => l.price!))
+    : null;
 
   return (
     <li className="flex gap-3 border-b border-gray-200 py-4">
@@ -30,36 +32,42 @@ export function ItemCard({
       </div>
 
       <div className="min-w-0 flex-1">
-        <a
-          href={listing?.url ?? item.source_url}
-          target="_blank"
-          rel="noreferrer"
-          className="block truncate font-medium"
-        >
+        <Link href={`/item/${item.id}`} className="block truncate font-medium">
           {item.title}
-        </a>
+        </Link>
 
-        {listing ? (
-          <p className="text-sm text-gray-600">
-            {listing.store_name}
-            {listing.price != null ? (
-              <> · {formatPrice(listing.price, listing.currency)}</>
-            ) : null}
-          </p>
-        ) : null}
-
-        {listing && listing.price == null ? (
-          <ManualPriceInput listingId={listing.id} />
-        ) : null}
-
-        {!listing || listing.last_check_ok ? null : (
-          <p className="text-xs text-gray-400">
-            Couldn&apos;t read this page — last checked{" "}
-            {listing.last_checked_at
-              ? new Date(listing.last_checked_at).toLocaleDateString("en-GB")
-              : "never"}
-          </p>
+        {item.listings.length === 0 ? (
+          <p className="text-sm text-gray-500">No stores yet</p>
+        ) : (
+          <ul className="mt-1 flex flex-col gap-0.5">
+            {item.listings.map((listing) => {
+              const isBest = bestPrice !== null && listing.price === bestPrice;
+              return (
+                <li key={listing.id} className="text-sm">
+                  <a
+                    href={listing.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={isBest ? "font-semibold text-green-700" : "text-gray-600"}
+                  >
+                    {listing.store_name}
+                    {listing.price != null ? (
+                      <> · {formatPrice(listing.price, listing.currency)}</>
+                    ) : (
+                      <span className="text-gray-400"> · price unknown</span>
+                    )}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
         )}
+
+        <div className="mt-1">
+          <Link href={`/item/${item.id}`} className="text-xs text-gray-500 underline">
+            Manage stores
+          </Link>
+        </div>
 
         <div className="mt-2">
           <NoteEditor itemId={item.id} initialNote={item.note} />
@@ -69,15 +77,4 @@ export function ItemCard({
       <div className="flex-shrink-0 self-start">{actionSlot}</div>
     </li>
   );
-}
-
-function formatPrice(price: number, currency: string | null): string {
-  try {
-    return new Intl.NumberFormat("en-GB", {
-      style: "currency",
-      currency: currency ?? "GBP",
-    }).format(price);
-  } catch {
-    return `${currency ?? ""} ${price.toFixed(2)}`.trim();
-  }
 }
