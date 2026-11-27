@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { extractProduct } from "./index";
+
+function loadFixture(name: string): string {
+  return readFileSync(join(import.meta.dirname, "fixtures", name), "utf-8");
+}
+
+describe("extractProduct", () => {
+  it("prefers JSON-LD: bare Product with an offers array", () => {
+    const html = loadFixture("jsonld-product.html");
+    const result = extractProduct(html, "https://store.example/products/trail-shoe");
+
+    expect(result.title).toBe("Trail Running Shoe");
+    expect(result.brand).toBe("Northridge");
+    expect(result.gtin).toBe("0012345678905");
+    expect(result.image).toBe("https://store.example/images/trail-shoe.jpg");
+    expect(result.price).toBe(89.99);
+    expect(result.currency).toBe("GBP");
+    expect(result.availability).toBe("in_stock");
+    expect(result.onSale).toBe(false);
+  });
+
+  it("follows @graph into a nested Product and reads a CompoundPriceSpecification sale price", () => {
+    const html = loadFixture("jsonld-graph-offers.html");
+    const result = extractProduct(html, "https://store.example/product/wireless-kettle");
+
+    expect(result.title).toBe("Wireless Kettle");
+    expect(result.brand).toBe("Kettlestone");
+    expect(result.gtin).toBe("5012345678900");
+    expect(result.image).toBe("https://cdn.store.example/kettle-1.jpg");
+    expect(result.price).toBe(44.99);
+    expect(result.originalPrice).toBe(59.99);
+    expect(result.currency).toBe("GBP");
+    expect(result.availability).toBe("in_stock");
+    expect(result.onSale).toBe(true);
+  });
+
+  it("falls back to Open Graph / product meta tags when there's no usable JSON-LD", () => {
+    const html = loadFixture("opengraph-only.html");
+    const result = extractProduct(html, "https://mugsandmore.example/products/ceramic-mug");
+
+    expect(result.title).toBe("Ceramic Coffee Mug");
+    expect(result.siteName).toBe("Mugs & More");
+    expect(result.image).toBe("https://mugsandmore.example/img/mug.jpg");
+    expect(result.price).toBe(9.99);
+    expect(result.originalPrice).toBe(12.5);
+    expect(result.currency).toBe("GBP");
+    expect(result.availability).toBe("in_stock");
+    expect(result.onSale).toBe(true);
+  });
+
+  it("falls back to the hostname when the page has no structured data at all", () => {
+    const html = loadFixture("broken.html");
+    const result = extractProduct(html, "https://weird-store.example/p/123");
+
+    expect(result.title).toBe("weird-store.example");
+    expect(result.price).toBeUndefined();
+    expect(result.onSale).toBe(false);
+  });
+
+  it("uses the <title> tag when JSON-LD and Open Graph are both absent", () => {
+    const html = "<html><head><title>Plain Title Page</title></head><body></body></html>";
+    const result = extractProduct(html, "https://plain.example/item");
+
+    expect(result.title).toBe("Plain Title Page");
+  });
+});

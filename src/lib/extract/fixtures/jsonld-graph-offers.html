@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Fallback Title</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org/",
+        "@graph": [
+          {
+            "@type": "WebPage",
+            "@id": "https://store.example/product/wireless-kettle#webpage"
+          },
+          {
+            "@type": "Organization",
+            "name": "Example Store"
+          },
+          {
+            "@type": "Product",
+            "name": "Wireless Kettle",
+            "brand": "Kettlestone",
+            "gtin": "5012345678900",
+            "image": [
+              "https://cdn.store.example/kettle-1.jpg",
+              "https://cdn.store.example/kettle-2.jpg"
+            ],
+            "offers": {
+              "@type": "AggregateOffer",
+              "priceCurrency": "GBP",
+              "offers": [
+                {
+                  "@type": "Offer",
+                  "priceCurrency": "GBP",
+                  "availability": "https://schema.org/InStock",
+                  "priceSpecification": {
+                    "@type": "CompoundPriceSpecification",
+                    "priceComponent": [
+                      {
+                        "@type": "UnitPriceSpecification",
+                        "priceType": "https://schema.org/ListPrice",
+                        "price": "59.99",
+                        "priceCurrency": "GBP"
+                      },
+                      {
+                        "@type": "UnitPriceSpecification",
+                        "priceType": "https://schema.org/SalePrice",
+                        "price": "44.99",
+                        "priceCurrency": "GBP"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <h1>Wireless Kettle</h1>
+  </body>
+</html>
