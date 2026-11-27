@@ -51,11 +51,24 @@ describe("extractProduct", () => {
     expect(result.onSale).toBe(true);
   });
 
-  it("falls back to the hostname when the page has no structured data at all", () => {
+  it("falls back to the hostname when the page has no structured data and the URL slug has no words", () => {
     const html = loadFixture("broken.html");
     const result = extractProduct(html, "https://weird-store.example/p/123");
 
     expect(result.title).toBe("weird-store.example");
+    expect(result.price).toBeUndefined();
+    expect(result.onSale).toBe(false);
+  });
+
+  it("derives a readable title from the URL slug when the page couldn't be read at all (e.g. blocked by Cloudflare)", () => {
+    // No HTML at all: addItemAction passes an empty string when fetchPage
+    // throws (blocked store, timeout, etc.) rather than failing the add.
+    const result = extractProduct(
+      "",
+      "https://www.peachyden.co.uk/products/kylie-button-top-graphite?variant=58220052742531",
+    );
+
+    expect(result.title).toBe("Kylie Button Top Graphite");
     expect(result.price).toBeUndefined();
     expect(result.onSale).toBe(false);
   });

@@ -20,7 +20,12 @@ export function extractProduct(html: string, pageUrl: string): ExtractedProduct 
   const titleTag = extractTitleTag(html);
 
   const title =
-    jsonld?.title ?? og?.title ?? titleTag ?? hostnameOf(pageUrl) ?? "Untitled item";
+    jsonld?.title ??
+    og?.title ??
+    titleTag ??
+    titleFromSlug(pageUrl) ??
+    hostnameOf(pageUrl) ??
+    "Untitled item";
 
   const price = jsonld?.price ?? og?.price;
   const originalPrice = jsonld?.originalPrice ?? og?.originalPrice;
@@ -45,6 +50,40 @@ function extractTitleTag(html: string): string | undefined {
   const $ = cheerio.load(html);
   const text = $("title").first().text().trim();
   return text || undefined;
+}
+
+/**
+ * Last resort before the bare hostname: some stores (often behind
+ * Cloudflare or similar bot protection) block the read outright, so there's
+ * no HTML to extract anything from at all. The URL's last path segment is
+ * usually a descriptive product slug ("kylie-button-top-graphite"), so turn
+ * that into a readable title rather than just showing the domain.
+ */
+function titleFromSlug(pageUrl: string): string | undefined {
+  let path: string;
+  try {
+    path = new URL(pageUrl).pathname;
+  } catch {
+    return undefined;
+  }
+
+  const segments = path.split("/").filter(Boolean);
+  const slug = segments.at(-1);
+  if (!slug) return undefined;
+
+  // Shopify/variant-style slugs are sometimes just numeric IDs or short
+  // codes with no words in them — not worth titling from those.
+  if (!/[a-z]{3}/i.test(slug)) return undefined;
+
+  const words = slug
+    .replace(/\.(html?|php|aspx?)$/i, "")
+    .split(/[-_]+/)
+    .filter(Boolean);
+  if (words.length === 0) return undefined;
+
+  return words
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
 }
 
 function hostnameOf(pageUrl: string): string | undefined {
