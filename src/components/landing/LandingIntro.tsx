@@ -7,10 +7,19 @@ import { restingTilt, seededRandom } from "@/components/clothesline/seededRandom
 import { SignInForm } from "@/components/auth/SignInForm";
 import { landingItems } from "./landingItems";
 
-const CARD_WIDTH = 120;
+const CARD_WIDTH = 140;
 const STEP_DURATION = 2200;
 
 type Step = 0 | 1 | 2;
+
+/** Two-tone headline per step: a muted lead-in plus a bold emphasised
+ * phrase, matching the bold/regular mixed-weight headline treatment in
+ * docs/design/pinterest-landing.png and pinterest-landing2.png. */
+const HEADLINES: Record<Step, { lead: string; emphasis: string; emphasisColor: "ink" | "accent" }> = {
+  0: { lead: "Tana's", emphasis: "Wishlist", emphasisColor: "accent" },
+  1: { lead: "Keep track of", emphasis: "price drops & sales", emphasisColor: "ink" },
+  2: { lead: "Browse the", emphasis: "wishlist", emphasisColor: "ink" },
+};
 
 /** Loose, scattered resting spot for steps 0/1 — deterministic per item id
  * so the pile doesn't reshuffle on every render. Fans cards out by index
@@ -24,7 +33,7 @@ function scatterTransform(id: string, index: number, count: number, spread: numb
   return {
     x: lane + (jitter * 2 - 1) * (spread / count),
     y: 40 + b * 30,
-    rotate: restingTilt(id, 16),
+    rotate: restingTilt(id, 22),
   };
 }
 
@@ -63,39 +72,38 @@ export function LandingIntro() {
   }
 
   const lineWidth = CARD_WIDTH * landingItems.length + 80;
-  const headline =
-    step === 0 ? "Tana's Wishlist" : step === 1 ? "Keep track of price drops & sales" : "Browse the wishlist";
+  const { lead, emphasis, emphasisColor } = HEADLINES[step];
 
   return (
     <div
-      className="relative flex min-h-screen flex-col items-center justify-center gap-10 bg-[var(--color-bg)] px-6 py-12"
+      className="relative flex min-h-screen flex-col items-center justify-center gap-8 bg-[var(--color-bg)] px-6 py-12"
       onClick={!reducedMotion && step < 2 ? handleSkip : undefined}
     >
-      <div className="flex flex-col items-center gap-2">
-        <motion.span
-          initial={reducedMotion ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.4 }}
-          className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-accent)]"
-        >
-          <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--color-accent)" }} />
-          Wishlist
-        </motion.span>
-        <AnimatePresence mode="wait">
-          <motion.h1
-            key={step}
-            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
-            transition={{ duration: 0.4 }}
-            className="font-heading text-center text-4xl font-bold text-[var(--color-ink)]"
-          >
-            {headline}
-          </motion.h1>
-        </AnimatePresence>
+      <div className="absolute left-5 top-5 flex items-center gap-1.5">
+        <span className="h-2 w-2 rounded-full" style={{ background: "var(--color-accent)" }} />
+        <span className="font-heading text-sm font-semibold text-[var(--color-ink)]">Wishlist</span>
       </div>
 
-      <div className="relative h-48 w-full max-w-sm">
+      <AnimatePresence mode="wait">
+        <motion.h1
+          key={step}
+          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
+          transition={{ duration: 0.4 }}
+          className="font-heading text-center text-5xl font-extrabold leading-[1.05] tracking-tight text-[var(--color-ink-muted)]"
+        >
+          {lead}{" "}
+          <span
+            className="font-extrabold"
+            style={{ color: emphasisColor === "accent" ? "var(--color-accent)" : "var(--color-ink)" }}
+          >
+            {emphasis}
+          </span>
+        </motion.h1>
+      </AnimatePresence>
+
+      <div className="relative h-56 w-full max-w-sm">
         {step === 2 ? (
           <svg
             className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2"
@@ -117,7 +125,7 @@ export function LandingIntro() {
           const target =
             step === 2
               ? pinnedTransform(index, landingItems.length)
-              : scatterTransform(item.id, index, landingItems.length, step === 0 ? 90 : 50);
+              : scatterTransform(item.id, index, landingItems.length, step === 0 ? 120 : 75);
           return (
             <motion.div
               key={item.id}
