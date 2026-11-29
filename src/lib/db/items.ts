@@ -1,6 +1,7 @@
 import "server-only";
 import type { DbClient } from "./types";
 import type {
+  ItemForTracking,
   ItemInsert,
   ItemRow,
   ItemStatus,
@@ -19,22 +20,6 @@ export async function createItem(
 
   if (error) throw error;
   return data as ItemRow;
-}
-
-export async function getItemWithListings(
-  db: DbClient,
-  userId: string,
-  itemId: string,
-): Promise<ItemWithListings | null> {
-  const { data, error } = await db
-    .from("items")
-    .select("*, listings(*)")
-    .eq("id", itemId)
-    .eq("user_id", userId)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data as ItemWithListings | null;
 }
 
 export async function listItemsByStatus(
@@ -79,6 +64,56 @@ export async function updateNote(
     .update({ note })
     .eq("id", itemId)
     .eq("user_id", userId);
+
+  if (error) throw error;
+}
+
+/**
+ * Every active item across every user, with its one listing and its
+ * owner's email prefs — for the daily price-check job only (hence takes
+ * the admin/service-role client, not a user-scoped one: this
+ * deliberately crosses RLS boundaries by design).
+ */
+export async function listActiveItemsForTracking(db: DbClient): Promise<ItemForTracking[]> {
+  const { data, error } = await db
+    .from("items")
+    .select("*, listings(*), profiles(email, email_alerts)")
+    .eq("status", "active");
+
+  if (error) throw error;
+  return (data ?? []) as ItemForTracking[];
+}
+
+export async function updateLastAlertedPrice(
+  db: DbClient,
+  itemId: string,
+  price: number,
+): Promise<void> {
+  const { error } = await db
+    .from("items")
+    .update({ last_alerted_best_price: price })
+    .eq("id", itemId);
+
+  if (error) throw error;
+}
+
+/**
+ * Seeds the drop-detection baseline the first time an item gets a price
+ * at all (e.g. typed in by hand after the automatic read failed, rather
+ * than known at add-time) — a no-op once a baseline already exists, so
+ * it never overwrites a real alerted price. The `is null` guard makes
+ * this a single atomic statement rather than a read-then-write race.
+ */
+export async function seedBaselinePriceIfUnset(
+  db: DbClient,
+  itemId: string,
+  price: number,
+): Promise<void> {
+  const { error } = await db
+    .from("items")
+    .update({ last_alerted_best_price: price })
+    .eq("id", itemId)
+    .is("last_alerted_best_price", null);
 
   if (error) throw error;
 }

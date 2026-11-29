@@ -1,10 +1,10 @@
-// Hand-written types for the tables this build step touches. Not every
-// column/table in docs/SPEC.md's data model is represented yet (alerts and
-// api_usage are used starting in later build steps). Keep this in sync with
-// supabase/migrations/*.sql.
+// Hand-written types for the tables the app touches. api_usage was dropped
+// along with store discovery (see the "_drop_api_usage" migration). Keep
+// this in sync with supabase/migrations/*.sql.
 
 export type ItemStatus = "active" | "archived";
 export type ListingSource = "pasted" | "serpapi" | "manual";
+export type AlertReason = "drop_5pct" | "on_sale";
 
 export interface ProfileRow {
   id: string;
@@ -42,6 +42,8 @@ export interface ItemInsert {
   source_url: string;
   note?: string | null;
   status?: ItemStatus;
+  /** Seeds the price-drop baseline to "the price when you added it", per the spec. */
+  last_alerted_best_price?: number | null;
 }
 
 export interface ListingRow {
@@ -93,4 +95,36 @@ export interface PriceHistoryInsert {
 /** An item joined with its listings, as returned by the /wishlist and /archive queries. */
 export interface ItemWithListings extends ItemRow {
   listings: ListingRow[];
+}
+
+export interface AlertRow {
+  id: string;
+  user_id: string;
+  item_id: string;
+  listing_id: string;
+  old_price: number | null;
+  new_price: number | null;
+  reason: AlertReason;
+  seen: boolean;
+  emailed: boolean;
+  created_at: string;
+}
+
+export interface AlertInsert {
+  user_id: string;
+  item_id: string;
+  listing_id: string;
+  old_price?: number | null;
+  new_price?: number | null;
+  reason: AlertReason;
+}
+
+/**
+ * An active item with its one listing and its owner's email prefs — what
+ * the daily price-check job (src/app/api/cron/check-prices) reads, across
+ * every user at once via the service-role client.
+ */
+export interface ItemForTracking extends ItemRow {
+  listings: ListingRow[];
+  profiles: { email: string | null; email_alerts: boolean } | null;
 }

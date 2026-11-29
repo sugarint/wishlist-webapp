@@ -5,10 +5,10 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 import { extractListingFromUrl, UnsafeUrlError } from "@/lib/addStore/extractListingFromUrl";
-import { discoverAdditionalStores } from "@/lib/discover/discoverAdditionalStores";
-import { createItem, setItemStatus, updateNote } from "@/lib/db/items";
+import { createItem, seedBaselinePriceIfUnset, setItemStatus, updateNote } from "@/lib/db/items";
 import { createListing, setManualPrice } from "@/lib/db/listings";
 import { recordPriceHistory } from "@/lib/db/priceHistory";
+import { markAlertsSeen } from "@/lib/db/alerts";
 
 export type ActionResult = { error: string } | { success: true };
 
@@ -16,9 +16,11 @@ const OK: ActionResult = { success: true };
 
 /**
  * Paste a link -> read the page -> extract product data -> save the item
- * and its first listing. If the page can't be read or has no usable
- * price, the item is still saved (per the spec's manual-entry safety
- * net) and the UI shows a manual price input for it.
+ * and its one tracked listing (the daily price-check job in
+ * src/app/api/cron/check-prices re-reads this same URL going forward). If
+ * the page can't be read or has no usable price, the item is still saved
+ * (per the spec's manual-entry safety net) and the UI shows a manual
+ * price input for it.
  */
 export async function addItemAction(
   _prevState: ActionResult | null,
@@ -33,9 +35,8 @@ export async function addItemAction(
 
   let finalUrl: string;
   let extracted: Awaited<ReturnType<typeof extractListingFromUrl>>["extracted"];
-  let pageReadOk: boolean;
   try {
-    ({ finalUrl, extracted, pageReadOk } = await extractListingFromUrl(rawUrl));
+    ({ finalUrl, extracted } = await extractListingFromUrl(rawUrl));
   } catch (error) {
     return { error: error instanceof UnsafeUrlError ? error.message : "That link didn't look right." };
   }
@@ -49,6 +50,12 @@ export async function addItemAction(
     gtin: extracted.gtin ?? null,
     image_url: extracted.image ?? null,
     source_url: finalUrl,
+    // Seeds the daily price-check job's drop-detection baseline to "the
+    // price when you added it" (per the spec) — without this, the very
+    // first check would have nothing to compare against and could never
+    // find a drop, since last_alerted_best_price only otherwise updates
+    // when an alert actually fires.
+    last_alerted_best_price: extracted.price ?? null,
   });
 
   const storeName = extracted.siteName ?? hostnameOf(finalUrl) ?? "Unknown store";
@@ -78,13 +85,6 @@ export async function addItemAction(
     });
   }
 
-  if (pageReadOk) {
-    // Only search for other stores when we actually read real product
-    // data off the page — searching with a URL-slug guess returns
-    // unrelated products from random stores, not the same item.
-    await discoverAdditionalStores(db, item, extracted, finalUrl);
-  }
-
   revalidatePath("/wishlist");
   return OK;
 }
@@ -106,8 +106,9 @@ export async function setManualPriceAction(formData: FormData): Promise<ActionRe
   }
 
   const db = await createClient();
-  await setManualPrice(db, parsed.data.listingId, parsed.data.price);
+  const listing = await setManualPrice(db, parsed.data.listingId, parsed.data.price);
   await recordPriceHistory(db, { listing_id: parsed.data.listingId, price: parsed.data.price });
+  await seedBaselinePriceIfUnset(db, listing.item_id, parsed.data.price);
 
   revalidatePath("/wishlist");
   return OK;
@@ -151,6 +152,16 @@ export async function archiveItemAction(formData: FormData): Promise<void> {
 
   revalidatePath("/wishlist");
   revalidatePath("/archive");
+}
+
+// Returns void, same reasoning as archiveItemAction — wired to a plain
+// <form action={...}> with no inline error UI to feed.
+export async function dismissPriceDropBannerAction(): Promise<void> {
+  const user = await requireUser();
+  const db = await createClient();
+  await markAlertsSeen(db, user.id);
+
+  revalidatePath("/wishlist");
 }
 
 function hostnameOf(pageUrl: string): string | undefined {

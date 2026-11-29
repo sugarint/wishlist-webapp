@@ -1,16 +1,18 @@
 # Wishlist
 
-A phone-first web app: paste one product link, we find it at other stores,
-show every price with the best one highlighted, watch for price drops, and
-give you a shareable list. Personal project for friends and family, UK
-first. Full product spec: [docs/SPEC.md](docs/SPEC.md).
+A phone-first web app: paste one product link, track its price, get
+notified by email (and an in-app banner) when it drops. Personal project
+for friends and family, UK first. Full product spec:
+[docs/SPEC.md](docs/SPEC.md) — note the spec describes a multi-store
+discovery feature (SerpApi) that was built, then **deliberately removed**:
+real testing showed Google Shopping's own result ranking is too
+inconsistent to reliably guarantee "same product, different store" (see
+the dedicated section below). The app is now a single-link price tracker
+instead, which is simpler and matches what was actually wanted.
 
-**Build status:** Steps 1–2 are done — project scaffold, auth, Supabase
-schema/RLS, the paste-link → extract → save-item flow, and SerpApi
-multi-store discovery with a `/wishlist` list (every store shown, best
-price highlighted) + `/item/[id]` detail page (remove/add store) +
-`/archive`. Not yet built (see docs/SPEC.md §7 for the full order): daily
-price-tracking cron, sharing, email alerts, and the design pass.
+**Build status:** Foundation (auth, schema/RLS, paste-link → extract →
+save-item), and daily price-tracking + email alerts are done. Sharing
+(the public `/list/<slug>` view) and the design pass are not yet built.
 
 ## Stack
 
@@ -20,6 +22,8 @@ price-tracking cron, sharing, email alerts, and the design pass.
 | Styling | Tailwind CSS v4 |
 | Database + auth | Supabase (Postgres, Google OAuth + email magic link, RLS) |
 | Page reading | Plain `fetch` + `cheerio` (no headless browser) |
+| Email | Resend (plain `fetch` to their REST API, no SDK) |
+| Scheduled job | A route handler (`src/app/api/cron/check-prices`), meant for Vercel Cron once deployed |
 | Validation | zod v4 |
 | Tests | Vitest |
 
@@ -38,56 +42,70 @@ src/
     page.tsx                    landing / sign-in (/)
     actions.ts                  sign-out server action
     auth/callback/route.ts      OAuth + magic-link code exchange
+    api/cron/check-prices/      daily job: re-reads every active item's
+      route.ts                  price, records history, raises alerts,
+                                 sends one digest email per affected user.
+                                 Auth is a CRON_SECRET bearer token, not a
+                                 user session — this runs with no signed-in
+                                 user, across every user's items at once
     (authenticated)/            route group sharing one layout, doesn't
                                  affect the URL (still /wishlist, /archive,
-                                 /item/[id])
+                                 /settings)
       layout.tsx                 nav + sign-out, re-checks the session
-      wishlist/{page,actions}.tsx
+      wishlist/{page,actions}.tsx   the list + in-app price-drop banner
       archive/{page,actions}.tsx
-      item/[id]/{page,actions}.tsx  detail page: all stores, remove a
-                                  wrong one, "add another store" by hand
+      settings/{page,actions}.tsx   just the email-alerts on/off toggle
+                                  for now (not the fuller spec'd settings
+                                  page — region/currency/share-link aren't
+                                  built, not needed yet)
   components/                   small, presentational; call server actions,
                                  never touch the DB directly
     auth/                        SignInForm, SignOutButton
-    PasteBox.tsx, AddStoreForm.tsx, ItemCard.tsx, NoteEditor.tsx,
-    ManualPriceInput.tsx
+    PasteBox.tsx, ItemCard.tsx, NoteEditor.tsx, ManualPriceInput.tsx,
+    PriceDropBanner.tsx
   lib/
-    supabase/                    client.ts (browser), server.ts (SSR),
-                                  middleware.ts (cookie refresh, used by
-                                  proxy.ts), auth.ts (getCurrentUser /
-                                  requireUser via getClaims()), admin.ts
-                                  (service-role client, api_usage only),
-                                  database.types.ts
+    supabase/                    client.ts (browser), server.ts (SSR,
+                                  RLS-scoped), middleware.ts (cookie
+                                  refresh, used by proxy.ts), auth.ts
+                                  (getCurrentUser/requireUser via
+                                  getClaims()), admin.ts (service-role
+                                  client — used only by the cron job,
+                                  which has no signed-in user and must
+                                  see every user's items), database.types.ts
     db/                           data access layer (items/listings/
-                                  priceHistory/apiUsage) — the only code
-                                  that talks to Supabase tables; swap the
-                                  design without touching this
+                                  priceHistory/alerts/profiles) — the only
+                                  code that talks to Supabase tables
     extract/                      product extraction, pure + unit-tested:
                                   jsonld.ts -> opengraph.ts -> <title>/
                                   URL-slug fallback (index.ts ties them
-                                  together). fetchPage.ts is kept separate
-                                  (imports server-only, which breaks under
-                                  Vitest)
-    discover/                     SerpApi Google Shopping: parse.ts (pure,
-                                  unit-tested), serpapi.ts (network call),
-                                  discoverAdditionalStores.ts (orchestrates
-                                  the search + saves up to 5 listings,
-                                  never throws — a failed search just means
-                                  fewer stores found)
+                                  together). Handles bare Product nodes,
+                                  @graph-nested Product, AggregateOffer,
+                                  and Shopify's ProductGroup/hasVariant
+                                  shape (resolves the exact variant via
+                                  the URL's ?variant= param). fetchPage.ts
+                                  is kept separate (imports server-only,
+                                  which breaks under Vitest)
     addStore/extractListingFromUrl.ts  the validate->fetch->extract
-                                  pipeline shared between "paste one link"
-                                  (new item) and "add another store"
-                                  (existing item)
+                                  pipeline used when adding an item
+    priceTracking/                shouldAlert.ts (pure, unit-tested: the
+                                  spec's 5%-drop-or-newly-on-sale rule),
+                                  checkListingPrice.ts (re-fetch + re-
+                                  extract a tracked listing, reusing
+                                  extract/ directly)
+    email/                        resend.ts (the API call),
+                                  buildDigestEmail.ts (pure, unit-tested
+                                  subject/HTML composer)
     security/ssrf.ts              blocks non-http(s) / private-network URLs
     format.ts                     formatPrice() — shared by ItemCard and
-                                  the item detail page
+                                  the digest email
   proxy.ts                        refreshes the auth cookie every request;
                                   redirects signed-out users off protected
                                   routes (defense in depth: every action
                                   and the (authenticated) layout also
                                   re-check the session themselves)
-supabase/migrations/              4 SQL files: schema, RLS, profile
-  trigger, try_increment_api_usage() — run by hand via the Supabase SQL
+supabase/migrations/              5 SQL files: schema, RLS, profile
+  trigger, try_increment_api_usage() (now dropped by the 5th migration,
+  _drop_api_usage — see below), applied by hand via the Supabase SQL
   editor (no CLI required)
 ```
 
@@ -97,8 +115,25 @@ supabase/migrations/              4 SQL files: schema, RLS, profile
 npm run dev      # start the dev server
 npm run build    # production build (also type-checks everything)
 npm run lint     # ESLint
-npm run test     # Vitest — the extraction module's unit tests
+npm run test     # Vitest
 ```
+
+## Why store discovery (SerpApi) was removed
+
+It was fully built once (`src/lib/discover/`, an `/item/[id]` detail page,
+an `api_usage` table to budget the 250/month free-plan calls) and then
+deleted after real-world testing exposed a problem no amount of query
+engineering could fix: re-running the *identical* SerpApi search twice in
+a row, back to back, with caching disabled, returned correctly
+brand-matched results once and completely unrelated products (wrong
+brand, wrong category entirely) the next time. Google's own Shopping
+ranking is simply inconsistent for a product without a lot of shopping
+volume — not something a better query string, a brand-match filter, or a
+GTIN lookup can reliably paper over. Given that, the owner chose to drop
+"find it elsewhere" and keep the app to what it does reliably: track the
+one link you paste. If this is ever revisited, `git log` has the full
+history (including the three successive attempted fixes and what each one
+actually found) under commits touching `src/lib/discover/`.
 
 ## Things worth knowing before touching this
 
@@ -106,27 +141,25 @@ npm run test     # Vitest — the extraction module's unit tests
   functions also filter by `user_id` where practical, but that's defense
   in depth — the Postgres policies in `supabase/migrations/*_rls.sql` are
   what actually stop one user reading another's data.
-- **`api_usage` has RLS enabled with zero policies.** Only the service
-  role touches it, via `try_increment_api_usage()` — a single atomic
-  "insert or increment, but only below the limit" SQL function, so there's
-  no read-then-write race between checking the monthly cap and counting a
-  call. Called from `src/lib/db/apiUsage.ts`.
-- **SerpApi costs exactly one call per add.** `discoverAdditionalStores`
-  deliberately doesn't make a second per-store "get direct link" call
-  (SerpApi's API supports one) to stay within the 250/month free plan —
-  see the comment in `src/lib/discover/parse.ts` for the response-shape
-  trade-off that follows from that.
-- **Google Shopping's own ranking is noisy, not just the query text.**
-  Confirmed by re-running the identical query back to back with caching
-  off: correctly brand-matched once, unrelated products the next time.
-  `buildSearchQuery.ts` avoids the query patterns that are *reliably*
-  bad (a bare GTIN as the whole query — the spec's barcode-first idea
-  doesn't actually work against this search endpoint), but the real
-  safeguard is `filterPlausibleOffers.ts`, which drops any discovered
-  offer whose own title doesn't mention the known brand — validating
-  results rather than trusting Google's ranking to be deterministic.
-  The spec's own "Not the same item?" removal button is still there for
-  whatever slips through (e.g. a wrong product from the *same* brand).
+- **The cron job is the one place that deliberately bypasses RLS**, via
+  `src/lib/supabase/admin.ts` (service-role key) — it has to see every
+  user's active items in one run, with no signed-in user to scope to.
+  Guarded by a `CRON_SECRET` bearer-token check in the route itself, not
+  by RLS.
+- **`last_alerted_best_price` is seeded at add-time** to the price first
+  read (or when typed in by hand later, via `seedBaselinePriceIfUnset`)
+  — per the spec's own wording ("...or the price when you added it").
+  Without this the very first price check would have nothing to compare
+  against and could never detect a drop, since this column otherwise only
+  updates when an alert actually fires.
+- **A failed digest email never loses the alert.** `createAlert` happens
+  before `sendEmail` is attempted, and the two are independent — the
+  alert is still visible in the in-app banner either way. Caught one real
+  bug this way during testing: `RESEND_FROM_EMAIL ?? "onboarding@resend.dev"`
+  silently sent with an empty `from` address, because an unset env var
+  loaded from `.env.local` is an empty string, not `undefined`, and `??`
+  only falls back on nullish values — fixed to `||` (see `src/lib/email/resend.ts`
+  and the same pattern in `src/app/layout.tsx`'s `metadataBase`).
 - **SSRF guard (`src/lib/security/ssrf.ts`) validates the URL being
   fetched, not where it might redirect to afterwards** — `fetch`'s
   `redirect: "follow"` doesn't re-check each hop. Flagged as a known
@@ -134,4 +167,4 @@ npm run test     # Vitest — the extraction module's unit tests
   revisiting if it's ever exposed beyond friends and family.
 - **Sale detection is a heuristic**, same as the spec itself calls out:
   it only fires when a store's structured data actually exposes an
-  original/list price or a Facebook-style `product:sale_price` meta tag.
+  original/list price or a sale-tagged `priceSpecification`/OG tag.

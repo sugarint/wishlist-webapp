@@ -1,20 +1,21 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 import type { ItemWithListings } from "@/lib/supabase/database.types";
 import { formatPrice } from "@/lib/format";
 import { NoteEditor } from "./NoteEditor";
+import { ManualPriceInput } from "./ManualPriceInput";
 
 export function ItemCard({
   item,
   actionSlot,
+  hasUnseenDrop = false,
 }: {
   item: ItemWithListings;
   actionSlot: ReactNode;
+  /** Shows a small "Price drop" tag until the user dismisses the banner. */
+  hasUnseenDrop?: boolean;
 }) {
-  const pricedListings = item.listings.filter((l) => l.price != null);
-  const bestPrice = pricedListings.length
-    ? Math.min(...pricedListings.map((l) => l.price!))
-    : null;
+  // One link per item: whatever the user pasted is the only thing tracked.
+  const listing = item.listings[0];
 
   return (
     <li className="flex gap-3 border-b border-gray-200 py-4">
@@ -32,42 +33,48 @@ export function ItemCard({
       </div>
 
       <div className="min-w-0 flex-1">
-        <Link href={`/item/${item.id}`} className="block truncate font-medium">
+        <a
+          href={listing?.url ?? item.source_url}
+          target="_blank"
+          rel="noreferrer"
+          className="block truncate font-medium"
+        >
           {item.title}
-        </Link>
+        </a>
 
-        {item.listings.length === 0 ? (
-          <p className="text-sm text-gray-500">No stores yet</p>
-        ) : (
-          <ul className="mt-1 flex flex-col gap-0.5">
-            {item.listings.map((listing) => {
-              const isBest = bestPrice !== null && listing.price === bestPrice;
-              return (
-                <li key={listing.id} className="text-sm">
-                  <a
-                    href={listing.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={isBest ? "font-semibold text-green-700" : "text-gray-600"}
-                  >
-                    {listing.store_name}
-                    {listing.price != null ? (
-                      <> · {formatPrice(listing.price, listing.currency)}</>
-                    ) : (
-                      <span className="text-gray-400"> · price unknown</span>
-                    )}
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        {listing ? (
+          <p className="text-sm text-gray-600">
+            {listing.store_name}
+            {listing.price != null ? (
+              <> · {formatPrice(listing.price, listing.currency)}</>
+            ) : (
+              <span className="text-gray-400"> · price unknown</span>
+            )}
+            {listing.on_sale ? (
+              <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">
+                Sale
+              </span>
+            ) : null}
+            {hasUnseenDrop ? (
+              <span className="ml-2 rounded bg-green-100 px-1.5 py-0.5 text-xs font-medium text-green-800">
+                Price drop
+              </span>
+            ) : null}
+          </p>
+        ) : null}
 
-        <div className="mt-1">
-          <Link href={`/item/${item.id}`} className="text-xs text-gray-500 underline">
-            Manage stores
-          </Link>
-        </div>
+        {listing && listing.price == null ? (
+          <ManualPriceInput listingId={listing.id} />
+        ) : null}
+
+        {listing && !listing.last_check_ok ? (
+          <p className="text-xs text-gray-400">
+            Couldn&apos;t read this page
+            {listing.last_checked_at
+              ? ` — last checked ${new Date(listing.last_checked_at).toLocaleDateString("en-GB")}`
+              : ""}
+          </p>
+        ) : null}
 
         <div className="mt-2">
           <NoteEditor itemId={item.id} initialNote={item.note} />

@@ -26,6 +26,7 @@ export default async function AuthenticatedLayout({
         <nav className="flex gap-4 text-sm font-medium">
           <Link href="/wishlist">Wishlist</Link>
           <Link href="/archive">Archive</Link>
+          <Link href="/settings">Settings</Link>
         </nav>
         <SignOutButton />
       </header>

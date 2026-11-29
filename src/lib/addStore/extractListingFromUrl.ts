@@ -11,19 +11,17 @@ export interface ExtractedListing {
    * False when the page itself couldn't be read at all (blocked, timed
    * out) — meaning `extracted` is just a guess from the URL (see
    * extractProduct's slug/hostname fallback), not real product data.
-   * Callers should treat this as "we don't actually know what this
-   * product is" — in particular, never use it to search for other
-   * stores (see discoverAdditionalStores), since there's no real brand/
-   * title to match against and doing so returns unrelated products.
+   * Kept mainly for diagnostics/future use; the add flow itself already
+   * surfaces this via the listing's own `last_check_ok` column.
    */
   pageReadOk: boolean;
 }
 
 /**
  * Validates a pasted URL, reads the page, and extracts whatever product
- * data is available — shared between "paste one link" (new item, in
- * wishlist/actions.ts) and "add another store" (existing item, in
- * item/[id]/actions.ts) so the fetch+extract logic lives in one place.
+ * data is available. Kept separate from wishlist/actions.ts so the
+ * fetch+extract+validate orchestration isn't tangled up with the
+ * DB-writing concerns there.
  *
  * Throws UnsafeUrlError if the URL fails validation. Never throws for a
  * blocked/slow page: per the spec's manual-entry safety net, that just

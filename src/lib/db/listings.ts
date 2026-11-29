@@ -16,13 +16,26 @@ export async function createListing(
   return data as ListingRow;
 }
 
-/**
- * Removes a listing the user flagged as the wrong product ("Not the same
- * item?") or no longer wants tracked. Ownership is enforced by RLS via
- * the item_id -> items.user_id chain, same as setManualPrice below.
- */
-export async function deleteListing(db: DbClient, listingId: string): Promise<void> {
-  const { error } = await db.from("listings").delete().eq("id", listingId);
+/** What the daily price-check job writes back after re-reading a listing's page. */
+export interface ListingPriceUpdate {
+  price: number | null;
+  original_price: number | null;
+  currency: string | null;
+  on_sale: boolean;
+  in_stock: boolean | null;
+  last_check_ok: boolean;
+}
+
+export async function updateListingPrice(
+  db: DbClient,
+  listingId: string,
+  update: ListingPriceUpdate,
+): Promise<void> {
+  const { error } = await db
+    .from("listings")
+    .update({ ...update, last_checked_at: new Date().toISOString() })
+    .eq("id", listingId);
+
   if (error) throw error;
 }
 

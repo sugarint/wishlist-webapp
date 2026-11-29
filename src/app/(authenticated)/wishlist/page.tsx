@@ -1,17 +1,25 @@
 import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 import { listItemsByStatus } from "@/lib/db/items";
+import { listUnseenAlerts } from "@/lib/db/alerts";
 import { PasteBox } from "@/components/PasteBox";
 import { ItemCard } from "@/components/ItemCard";
+import { PriceDropBanner } from "@/components/PriceDropBanner";
 import { archiveItemAction } from "./actions";
 
 export default async function WishlistPage() {
   const user = await requireUser();
   const db = await createClient();
-  const items = await listItemsByStatus(db, user.id, "active");
+  const [items, unseenAlerts] = await Promise.all([
+    listItemsByStatus(db, user.id, "active"),
+    listUnseenAlerts(db, user.id),
+  ]);
+  const itemIdsWithUnseenDrop = new Set(unseenAlerts.map((alert) => alert.item_id));
 
   return (
     <div className="flex flex-col gap-6 py-4">
+      <PriceDropBanner count={unseenAlerts.length} />
+
       <PasteBox />
 
       {items.length === 0 ? (
@@ -24,6 +32,7 @@ export default async function WishlistPage() {
             <ItemCard
               key={item.id}
               item={item}
+              hasUnseenDrop={itemIdsWithUnseenDrop.has(item.id)}
               actionSlot={
                 <form action={archiveItemAction}>
                   <input type="hidden" name="itemId" value={item.id} />
