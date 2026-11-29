@@ -43,17 +43,17 @@ export function ItemDetailCard({
   return (
     <div
       className="flex h-full w-full flex-col gap-3 overflow-y-auto bg-white p-4"
-      style={{ borderRadius: "var(--radius-polaroid)", boxShadow: "var(--shadow-polaroid)" }}
+      style={{ borderRadius: "var(--radius-card)", boxShadow: "var(--shadow-card)" }}
     >
       <div className="flex items-start gap-3">
-        <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded bg-[var(--color-paper-dot)]/20">
+        <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-[var(--color-surface-muted)]">
           {item.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
           ) : null}
         </div>
         <div className="min-w-0">
-          <p className="font-handwritten text-xl leading-tight text-[var(--color-ink)]">{item.title}</p>
+          <p className="font-heading text-xl font-semibold leading-tight text-[var(--color-ink)]">{item.title}</p>
           {item.brand ? <p className="text-sm text-[var(--color-ink-muted)]">{item.brand}</p> : null}
           <p className="text-sm text-[var(--color-ink-muted)]">{item.retailer}</p>
         </div>

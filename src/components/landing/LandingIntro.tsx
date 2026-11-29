@@ -43,8 +43,8 @@ function pinnedTransform(index: number, count: number) {
  * The signed-out landing page: a 3-step sequence per landing-sketch.HEIC —
  * hero → tagline → the scattered cards settle pinned onto a clothesline,
  * which is also the real sign-in screen. Auto-advances on a timer; tap
- * anywhere to skip ahead. Reuses PolaroidCard/doodles from the real
- * clothesline UI rather than a separate visual system.
+ * anywhere to skip ahead. Reuses PolaroidCard from the real clothesline UI
+ * rather than a separate visual system.
  */
 export function LandingIntro() {
   const reducedMotion = useReducedMotion() ?? false;
@@ -68,21 +68,19 @@ export function LandingIntro() {
 
   return (
     <div
-      className="relative flex min-h-screen flex-col items-center justify-center gap-10 bg-paper-dots px-6 py-12"
+      className="relative flex min-h-screen flex-col items-center justify-center gap-10 bg-[var(--color-bg)] px-6 py-12"
       onClick={!reducedMotion && step < 2 ? handleSkip : undefined}
     >
-      <div className="flex items-center gap-2">
-        {step === 0 && !reducedMotion ? (
-          <motion.img
-            src="/doodles/star-sticker.svg"
-            alt=""
-            width={28}
-            height={28}
-            initial={{ opacity: 0, scale: 0.4, rotate: -20 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0 }}
-            transition={{ duration: 0.5 }}
-          />
-        ) : null}
+      <div className="flex flex-col items-center gap-2">
+        <motion.span
+          initial={reducedMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.4 }}
+          className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-accent)]"
+        >
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--color-accent)" }} />
+          Wishlist
+        </motion.span>
         <AnimatePresence mode="wait">
           <motion.h1
             key={step}
@@ -90,10 +88,9 @@ export function LandingIntro() {
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
             transition={{ duration: 0.4 }}
-            className="font-handwritten text-center text-4xl text-[var(--color-ink)]"
+            className="font-heading text-center text-4xl font-bold text-[var(--color-ink)]"
           >
             {headline}
-            {step === 0 ? " ✨" : null}
           </motion.h1>
         </AnimatePresence>
       </div>
@@ -108,8 +105,8 @@ export function LandingIntro() {
           >
             <path
               d={`M 0 8 Q ${lineWidth / 2} 24 ${lineWidth} 8`}
-              stroke="var(--color-ink)"
-              strokeWidth={2}
+              stroke="var(--color-line)"
+              strokeWidth={1.5}
               fill="none"
               strokeLinecap="round"
             />

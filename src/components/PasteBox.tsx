@@ -25,7 +25,7 @@ export function PasteBox() {
           required
           placeholder="Paste a product link…"
           disabled={pending}
-          className="flex-1 rounded-md border border-[var(--color-paper-dot)] bg-white px-3 py-2 text-sm text-[var(--color-ink)] disabled:opacity-50"
+          className="flex-1 rounded-md border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-[var(--color-ink)] disabled:opacity-50"
         />
         <button
           type="submit"

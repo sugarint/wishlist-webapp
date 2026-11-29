@@ -5,7 +5,7 @@ export function PriceDropBanner({ count }: { count: number }) {
 
   return (
     <div
-      className="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+      className="flex items-center justify-between rounded-xl border px-3 py-2 text-sm"
       style={{ background: "#f0f7f0", borderColor: "#cfe3cf", color: "#2f5f2f" }}
     >
       <span>

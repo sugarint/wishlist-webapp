@@ -20,7 +20,7 @@ public `/list/<slug>` view) is not yet built.
 | Part | Choice |
 |---|---|
 | Framework | Next.js 16 (App Router) + TypeScript |
-| Styling | Tailwind CSS v4 (paper/journal design tokens — see below) |
+| Styling | Tailwind CSS v4 (modern/clean design tokens — see below) |
 | Animation | `motion` (Motion for React) — the clothesline's drag/sag/swing physics, card flip, landing intro |
 | Database + auth | Supabase (Postgres, Google OAuth + email magic link, RLS) |
 | Page reading | Plain `fetch` + `cheerio` (no headless browser) |
@@ -182,22 +182,40 @@ Cards hang from pegs on a draggable, sagging SVG string. Structure:
   leftover; superseded by the pivot). Sale price: original struck
   through → sale price in red, e.g. "£100 → £49".
 
-**Doodle assets (`public/doodles/*.svg`)** are loaded via plain `<img>`
-(not `next/image`, which needs `images.dangerouslyAllowSVG`). Two
-gotchas that cost real debugging time:
-- **`currentColor` doesn't work.** An `<img src="...svg">` renders the
-  SVG in its own isolated document — it can't inherit `color` or CSS
-  variables from the embedding page. Any doodle that needs a specific
-  colour (e.g. `star-sticker.svg`'s sale red) must hard-code that colour
-  directly in the SVG file, not rely on `currentColor` + a `style` prop
-  on the `<img>` (the `style` has zero effect on the image's internals).
-- **XML comments forbid a literal `--` anywhere in their content** — not
-  just at the start/end, *anywhere*. `<img>`-referenced SVGs are parsed
-  as strict XML (unlike inline SVG in HTML, which is lenient), so a
-  comment mentioning a CSS custom property like `--color-sale` silently
-  breaks the *entire file* into a broken-image icon, with no console
-  error and a normal 200 response — it only shows up as a visual glitch.
-  Keep SVG comments free of `--`.
+**The peg + sale indicator are inline SVG/CSS in `ClotheslineCard.tsx`**
+(a small circle+stem, plus a solid dot badge), not `<img>`-referenced
+files. An earlier version used standalone doodle SVGs in
+`public/doodles/` loaded via `<img>`, which turned out fragile for two
+reasons worth remembering if that pattern comes back:
+- **`currentColor` doesn't work on an `<img src="...svg">`** — it
+  renders in its own isolated document and can't inherit `color` or CSS
+  variables from the embedding page, so a colour has to be hard-coded
+  into the SVG file itself.
+- **XML comments forbid a literal `--` anywhere in their content** — an
+  `<img>`-referenced SVG is parsed as strict XML (unlike inline SVG in
+  HTML, which is lenient), so a comment mentioning a CSS custom property
+  like `--color-sale` silently breaks the *entire file* into a
+  broken-image icon, with no console error and a normal 200 response.
+
+Inline SVG (written directly in JSX, as the peg now is) doesn't have
+either problem, since it's part of the same document.
+
+## Why the look changed from paper/handwritten to modern/techy
+
+The first design pass built a hand-drawn "paper journal" aesthetic:
+cream dot-grid background, a handwritten heading font (Caveat), rust-red
+sale colour, small hand-drawn SVG doodles for the peg/sale-sticker. The
+owner reviewed it against a Pinterest reference
+(`docs/design/pinterest-cards.png`) and asked for a full pivot: clean
+white cards, a thin grey line instead of hand-drawn linework, a
+geometric sans headline font (Sora), a lavender accent, generous rounded
+corners and soft shadows — "modern and techy, no longer scrapbooky and
+handmade." The clothesline *structure* (cards hanging from pegs on a
+draggable, sagging line) was kept — the reference itself uses the same
+layout idea — only the visual tokens and the peg/sticker icons changed.
+If you're looking at a commit before this pivot, the component
+structure is the same; only `globals.css`'s token values, the heading
+font, and `ClotheslineCard.tsx`'s peg markup differ.
 
 ## Why store discovery (SerpApi) was removed
 

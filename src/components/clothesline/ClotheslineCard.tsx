@@ -65,21 +65,20 @@ export function ClotheslineCard({
       className="relative flex-shrink-0 pt-9"
       style={{ width: CARD_WIDTH }}
     >
-      {/* Peg + optional sale sticker, fixed at the attachment point. */}
-      <div className="pointer-events-none absolute left-1/2 top-0 z-10 -translate-x-1/2 text-[var(--color-ink)]">
-        {/* Local static icon assets, not next/image — SVG optimization
-            needs images.dangerouslyAllowSVG, not worth enabling for a
-            couple of small placeholder doodles. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/doodles/peg.svg" alt="" width={20} height={28} />
+      {/* Peg: a small circle + stem, inline (not an <img>-referenced SVG —
+          those render in an isolated document and can't pick up currentColor
+          from the page, which also makes them fragile: see CLAUDE.md on the
+          XML-comment "--" gotcha that cost real debugging time). */}
+      <div className="pointer-events-none absolute left-1/2 top-0 z-10 -translate-x-1/2 text-[var(--color-line)]">
+        <svg width="14" height="26" viewBox="0 0 14 26" fill="none" aria-hidden>
+          <line x1="7" y1="9" x2="7" y2="26" stroke="currentColor" strokeWidth="1.5" />
+          <circle cx="7" cy="5" r="5" fill="currentColor" />
+        </svg>
         {item.onSale || item.hasUnseenDrop ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src="/doodles/star-sticker.svg"
-            alt=""
-            width={18}
-            height={18}
-            className="absolute -right-2 -top-1"
+          <span
+            aria-hidden
+            className="absolute -right-0.5 top-0 block h-2.5 w-2.5 rounded-full ring-2 ring-white"
+            style={{ background: "var(--color-sale)" }}
           />
         ) : null}
       </div>

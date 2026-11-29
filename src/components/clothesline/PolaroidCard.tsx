@@ -11,17 +11,17 @@ export function PolaroidCard({ item }: { item: ClotheslineItem }) {
     <div
       className="flex h-full w-full flex-col bg-white p-2.5 pb-3"
       style={{
-        borderRadius: "var(--radius-polaroid)",
-        boxShadow: "var(--shadow-polaroid)",
+        borderRadius: "var(--radius-card)",
+        boxShadow: "var(--shadow-card)",
       }}
     >
-      <div className="aspect-square w-full overflow-hidden bg-[var(--color-paper-dot)]/20">
+      <div className="aspect-square w-full overflow-hidden rounded-[calc(var(--radius-card)-6px)] bg-[var(--color-surface-muted)]">
         {item.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={item.imageUrl} alt="" className="h-full w-full object-cover" draggable={false} />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-[var(--color-ink-muted)]">
-            <span className="font-handwritten text-2xl">?</span>
+            <span className="font-heading text-2xl font-semibold">?</span>
           </div>
         )}
       </div>

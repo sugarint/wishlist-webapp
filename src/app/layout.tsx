@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Caveat, Inter } from "next/font/google";
+import { Sora, Inter } from "next/font/google";
 import "./globals.css";
 
 // Body/UI/prices — clean and readable.
@@ -8,11 +8,11 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-// Headings/hero text — the hand-drawn, bullet-journal feel. Easy to swap
-// for another Google Font (or a real hand-lettered one later) by changing
-// just this one import.
-const caveat = Caveat({
-  variable: "--font-handwritten",
+// Headings/hero text — modern and geometric, per
+// docs/design/pinterest-cards.png. Easy to swap for another Google Font
+// by changing just this one import.
+const sora = Sora({
+  variable: "--font-heading",
   subsets: ["latin"],
 });
 
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${caveat.variable} h-full antialiased`}
+      className={`${inter.variable} ${sora.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

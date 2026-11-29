@@ -21,8 +21,8 @@ export default async function WishlistPage() {
   );
 
   return (
-    <div className="-mx-4 flex flex-col gap-6 bg-paper-dots px-4 py-4">
-      <h1 className="font-handwritten text-3xl text-[var(--color-ink)]">Your wishlist</h1>
+    <div className="-mx-4 flex flex-col gap-6 bg-[var(--color-bg)] px-4 py-4">
+      <h1 className="font-heading text-3xl font-semibold text-[var(--color-ink)]">Your wishlist</h1>
 
       <PriceDropBanner count={unseenAlerts.length} />
 

@@ -22,9 +22,9 @@ export function PlaygroundClient() {
   const [physics, setPhysics] = useState<ClotheslinePhysics>(DEFAULT_PHYSICS);
 
   return (
-    <div className="flex min-h-screen flex-col gap-6 bg-paper-dots px-4 py-4">
+    <div className="flex min-h-screen flex-col gap-6 bg-[var(--color-bg)] px-4 py-4">
       <div>
-        <h1 className="font-handwritten text-3xl text-[var(--color-ink)]">Clothesline playground</h1>
+        <h1 className="font-heading text-3xl font-semibold text-[var(--color-ink)]">Clothesline playground</h1>
         <p className="text-sm text-[var(--color-ink-muted)]">
           Dev-only — tune the feel here, then hard-code the numbers you land on as{" "}
           <code>DEFAULT_PHYSICS</code> in <code>src/components/clothesline/types.ts</code>.
@@ -33,7 +33,7 @@ export function PlaygroundClient() {
 
       <Clothesline items={mockItems} physics={physics} />
 
-      <div className="flex flex-col gap-4 rounded-md border border-[var(--color-paper-dot)] bg-white p-4">
+      <div className="flex flex-col gap-4 rounded-md border border-[var(--color-border)] bg-white p-4">
         {SLIDERS.map(({ key, label, min, max, step }) => (
           <label key={key} className="flex flex-col gap-1 text-sm text-[var(--color-ink)]">
             <span className="flex justify-between">

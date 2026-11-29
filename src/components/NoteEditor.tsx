@@ -28,12 +28,12 @@ export function NoteEditor({
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="text-left text-sm text-gray-600"
+        className="text-left text-sm text-[var(--color-ink)]"
       >
         {initialNote ? (
           <span>{initialNote}</span>
         ) : (
-          <span className="italic text-gray-400">Add a note…</span>
+          <span className="italic text-[var(--color-ink-muted)]">Add a note…</span>
         )}
       </button>
     );
@@ -50,20 +50,20 @@ export function NoteEditor({
         autoFocus
         placeholder="size 8, the green one…"
         disabled={pending}
-        className="rounded-md border border-gray-300 px-2 py-1 text-sm"
+        className="rounded-md border border-[var(--color-border)] px-2 py-1 text-sm text-[var(--color-ink)]"
       />
       <div className="flex items-center gap-3">
         <button
           type="submit"
           disabled={pending}
-          className="text-sm font-medium text-gray-900 underline disabled:opacity-50"
+          className="text-sm font-medium text-[var(--color-ink)] underline disabled:opacity-50"
         >
           Save
         </button>
         <button
           type="button"
           onClick={() => setEditing(false)}
-          className="text-sm text-gray-500"
+          className="text-sm text-[var(--color-ink-muted)]"
         >
           Cancel
         </button>

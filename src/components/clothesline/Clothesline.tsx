@@ -74,8 +74,8 @@ export function Clothesline({
           <path
             ref={pathRef}
             d={initialPathD}
-            stroke="var(--color-ink)"
-            strokeWidth={2}
+            stroke="var(--color-line)"
+            strokeWidth={1.5}
             fill="none"
             strokeLinecap="round"
           />

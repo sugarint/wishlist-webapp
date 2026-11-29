@@ -55,15 +55,15 @@ export function SignInForm() {
         type="button"
         onClick={handleGoogleSignIn}
         disabled={googlePending}
-        className="rounded-md border border-[var(--color-paper-dot)] bg-white px-4 py-2 font-medium text-[var(--color-ink)] disabled:opacity-50"
+        className="rounded-md border border-[var(--color-border)] bg-white px-4 py-2 font-medium text-[var(--color-ink)] disabled:opacity-50"
       >
         {googlePending ? "Redirecting…" : "Continue with Google"}
       </button>
 
       <div className="flex items-center gap-2 text-sm text-[var(--color-ink-muted)]">
-        <div className="h-px flex-1 bg-[var(--color-paper-dot)]" />
+        <div className="h-px flex-1 bg-[var(--color-border)]" />
         or
-        <div className="h-px flex-1 bg-[var(--color-paper-dot)]" />
+        <div className="h-px flex-1 bg-[var(--color-border)]" />
       </div>
 
       {magicLinkStatus === "sent" ? (
@@ -86,7 +86,7 @@ export function SignInForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="rounded-md border border-[var(--color-paper-dot)] bg-white px-3 py-2 text-[var(--color-ink)]"
+            className="rounded-md border border-[var(--color-border)] bg-white px-3 py-2 text-[var(--color-ink)]"
           />
           <button
             type="submit"
