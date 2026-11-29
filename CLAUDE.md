@@ -11,15 +11,17 @@ the dedicated section below). The app is now a single-link price tracker
 instead, which is simpler and matches what was actually wanted.
 
 **Build status:** Foundation (auth, schema/RLS, paste-link → extract →
-save-item), and daily price-tracking + email alerts are done. Sharing
-(the public `/list/<slug>` view) and the design pass are not yet built.
+save-item), daily price-tracking + email alerts, and the design pass
+(clothesline UI, landing intro, `/playground`) are done. Sharing (the
+public `/list/<slug>` view) is not yet built.
 
 ## Stack
 
 | Part | Choice |
 |---|---|
 | Framework | Next.js 16 (App Router) + TypeScript |
-| Styling | Tailwind CSS v4 |
+| Styling | Tailwind CSS v4 (paper/journal design tokens — see below) |
+| Animation | `motion` (Motion for React) — the clothesline's drag/sag/swing physics, card flip, landing intro |
 | Database + auth | Supabase (Postgres, Google OAuth + email magic link, RLS) |
 | Page reading | Plain `fetch` + `cheerio` (no headless browser) |
 | Email | Resend (plain `fetch` to their REST API, no SDK) |
@@ -39,7 +41,14 @@ yet for a plain, friends-and-family app. Revisit during the design pass.
 ```
 src/
   app/
-    page.tsx                    landing / sign-in (/)
+    page.tsx                    signed-out landing (/) — renders LandingIntro;
+                                 redirects to /wishlist if already signed in
+    playground/{page,PlaygroundClient,mockItems}.tsx   dev-only clothesline
+                                 physics tuner (8 mock items, 4 sliders).
+                                 `page.tsx` calls notFound() when
+                                 NODE_ENV === "production", so it 404s in
+                                 any real deploy — no auth needed, mock
+                                 data only
     actions.ts                  sign-out server action
     auth/callback/route.ts      OAuth + magic-link code exchange
     api/cron/check-prices/      daily job: re-reads every active item's
@@ -52,8 +61,10 @@ src/
                                  affect the URL (still /wishlist, /archive,
                                  /settings)
       layout.tsx                 nav + sign-out, re-checks the session
-      wishlist/{page,actions}.tsx   the list + in-app price-drop banner
-      archive/{page,actions}.tsx
+      wishlist/{page,actions}.tsx   the clothesline UI + paste box + banner
+      archive/{page,actions}.tsx    NOT yet moved to the clothesline UI —
+                                 still the old plain ItemCard list (see
+                                 "design pass" note below)
       settings/{page,actions}.tsx   just the email-alerts on/off toggle
                                   for now (not the fuller spec'd settings
                                   page — region/currency/share-link aren't
@@ -61,8 +72,17 @@ src/
   components/                   small, presentational; call server actions,
                                  never touch the DB directly
     auth/                        SignInForm, SignOutButton
-    PasteBox.tsx, ItemCard.tsx, NoteEditor.tsx, ManualPriceInput.tsx,
-    PriceDropBanner.tsx
+    landing/                     LandingIntro.tsx (the 3-step hero → tagline
+                                 → pinned-clothesline-with-sign-in sequence)
+                                 + landingItems.ts (decorative demo data,
+                                 never real) — reuses clothesline/PolaroidCard,
+                                 not a separate visual system
+    clothesline/                 the wishlist's physical "cards hanging from
+                                 pegs on a sagging string" UI — see its own
+                                 section below
+    PasteBox.tsx, ManualPriceInput.tsx, PriceDropBanner.tsx
+    ItemCard.tsx                 only still used by the (not-yet-redesigned)
+                                 /archive page
   lib/
     supabase/                    client.ts (browser), server.ts (SSR,
                                   RLS-scoped), middleware.ts (cookie
@@ -117,6 +137,67 @@ npm run build    # production build (also type-checks everything)
 npm run lint     # ESLint
 npm run test     # Vitest
 ```
+
+## The clothesline UI (`src/components/clothesline/`)
+
+Cards hang from pegs on a draggable, sagging SVG string. Structure:
+
+- `types.ts` — `ClotheslineItem` (the presentational shape; deliberately
+  not `ItemWithListings`) and `ClotheslinePhysics` (the knobs `/playground`
+  exposes: stiffness/damping/sag/swing).
+- `mapToClotheslineItem.ts` — the one place that bridges DB rows to
+  `ClotheslineItem`. Everything else under `clothesline/` has zero
+  Supabase imports and is pure presentation.
+- `useClotheslineTrack.ts` — track-level physics: drag position
+  (`useMotionValue`), momentum/snap-to-nearest-card on release, and the
+  string's sag curve (base sag + a velocity-reactive spring overshoot,
+  written imperatively to the `<path d>` via `useMotionValueEvent` rather
+  than trying to bind a non-style SVG attribute to a MotionValue directly).
+- `ClotheslineCard.tsx` — per-card pendulum swing: every card reads the
+  *same* shared drag-velocity signal, but through its own spring with a
+  tiny index-seeded stiffness/damping multiplier, which is what reads as
+  neighbours swinging slightly out of sync rather than in lockstep. Also
+  owns the tap-wobble-then-open gesture and the new-card drop-in
+  (`initial={{ y: -40, opacity: 0 }}` on mount — this fires for *any*
+  freshly-mounted card, including every card on a normal page load, not
+  only ones added live in-session; that's an intentional simplification,
+  not a bug).
+- `Clothesline.tsx` — orchestrates the above, plus the tap → "unclip and
+  grow" (`layoutId` shared-layout transition) → flip-to-back-face
+  (`rotateY` on two `backfaceVisibility: hidden` stacked faces) detail
+  view, and the swipe-down-to-close gesture. Respects
+  `useReducedMotion()` throughout (no springs/swing/flip — plain
+  position/opacity, instant final state).
+- **Card tap uses Motion's `onTap`, not a native `onClick`.** A plain
+  `onClick` on an element nested inside a `drag="x"` ancestor still fires
+  on mouseup regardless of how far the pointer moved (that's the DOM
+  click spec, not a Motion quirk), so dragging the track would also "tap"
+  whatever card ended up under the pointer. `onTap` is Motion's own
+  gesture and is correctly cancelled once the ancestor's drag gesture
+  claims the pointer. Found by testing an actual drag, not by reading the
+  code — worth remembering if a future tap-target inside the draggable
+  track starts misfiring.
+- `PolaroidCard.tsx` (front) / `ItemDetailCard.tsx` (back) — one retailer
+  only (the sketch's two-retailer back face was a multi-store-era
+  leftover; superseded by the pivot). Sale price: original struck
+  through → sale price in red, e.g. "£100 → £49".
+
+**Doodle assets (`public/doodles/*.svg`)** are loaded via plain `<img>`
+(not `next/image`, which needs `images.dangerouslyAllowSVG`). Two
+gotchas that cost real debugging time:
+- **`currentColor` doesn't work.** An `<img src="...svg">` renders the
+  SVG in its own isolated document — it can't inherit `color` or CSS
+  variables from the embedding page. Any doodle that needs a specific
+  colour (e.g. `star-sticker.svg`'s sale red) must hard-code that colour
+  directly in the SVG file, not rely on `currentColor` + a `style` prop
+  on the `<img>` (the `style` has zero effect on the image's internals).
+- **XML comments forbid a literal `--` anywhere in their content** — not
+  just at the start/end, *anywhere*. `<img>`-referenced SVGs are parsed
+  as strict XML (unlike inline SVG in HTML, which is lenient), so a
+  comment mentioning a CSS custom property like `--color-sale` silently
+  breaks the *entire file* into a broken-image icon, with no console
+  error and a normal 200 response — it only shows up as a visual glitch.
+  Keep SVG comments free of `--`.
 
 ## Why store discovery (SerpApi) was removed
 

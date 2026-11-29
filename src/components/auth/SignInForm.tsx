@@ -55,19 +55,19 @@ export function SignInForm() {
         type="button"
         onClick={handleGoogleSignIn}
         disabled={googlePending}
-        className="rounded-md border border-gray-300 px-4 py-2 font-medium disabled:opacity-50"
+        className="rounded-md border border-[var(--color-paper-dot)] bg-white px-4 py-2 font-medium text-[var(--color-ink)] disabled:opacity-50"
       >
         {googlePending ? "Redirecting…" : "Continue with Google"}
       </button>
 
-      <div className="flex items-center gap-2 text-sm text-gray-500">
-        <div className="h-px flex-1 bg-gray-200" />
+      <div className="flex items-center gap-2 text-sm text-[var(--color-ink-muted)]">
+        <div className="h-px flex-1 bg-[var(--color-paper-dot)]" />
         or
-        <div className="h-px flex-1 bg-gray-200" />
+        <div className="h-px flex-1 bg-[var(--color-paper-dot)]" />
       </div>
 
       {magicLinkStatus === "sent" ? (
-        <p className="text-sm text-gray-700">
+        <p className="text-sm text-[var(--color-ink)]">
           Check <strong>{email}</strong> for a sign-in link.
         </p>
       ) : (
@@ -75,7 +75,7 @@ export function SignInForm() {
           onSubmit={handleMagicLinkSubmit}
           className="flex flex-col gap-3"
         >
-          <label htmlFor="email" className="text-sm font-medium">
+          <label htmlFor="email" className="text-sm font-medium text-[var(--color-ink)]">
             Email
           </label>
           <input
@@ -86,12 +86,12 @@ export function SignInForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="rounded-md border border-gray-300 px-3 py-2"
+            className="rounded-md border border-[var(--color-paper-dot)] bg-white px-3 py-2 text-[var(--color-ink)]"
           />
           <button
             type="submit"
             disabled={magicLinkStatus === "sending"}
-            className="rounded-md bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50"
+            className="rounded-md bg-[var(--color-ink)] px-4 py-2 font-medium text-white disabled:opacity-50"
           >
             {magicLinkStatus === "sending"
               ? "Sending…"

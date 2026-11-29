@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- Placeholder sale sticker (alternative to star-sticker.svg). Replace
+       with your own drawing. -->
+  <path
+    d="M12 20.3 3.5 12.6C.9 10.2 1.1 6.1 4 4.1 6.4 2.4 9.6 3 11.3 5.1L12 6 12.7 5.1C14.4 3 17.6 2.4 20 4.1 22.9 6.1 23.1 10.2 20.5 12.6Z"
+    fill="currentColor"
+    stroke="currentColor"
+    stroke-width="1"
+    stroke-linejoin="round"
+  />
+</svg>

@@ -3,9 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { listItemsByStatus } from "@/lib/db/items";
 import { listUnseenAlerts } from "@/lib/db/alerts";
 import { PasteBox } from "@/components/PasteBox";
-import { ItemCard } from "@/components/ItemCard";
 import { PriceDropBanner } from "@/components/PriceDropBanner";
-import { archiveItemAction } from "./actions";
+import { Clothesline } from "@/components/clothesline/Clothesline";
+import { mapToClotheslineItem } from "@/components/clothesline/mapToClotheslineItem";
 
 export default async function WishlistPage() {
   const user = await requireUser();
@@ -16,38 +16,19 @@ export default async function WishlistPage() {
   ]);
   const itemIdsWithUnseenDrop = new Set(unseenAlerts.map((alert) => alert.item_id));
 
+  const clotheslineItems = items.map((item) =>
+    mapToClotheslineItem(item, itemIdsWithUnseenDrop.has(item.id)),
+  );
+
   return (
-    <div className="flex flex-col gap-6 py-4">
+    <div className="-mx-4 flex flex-col gap-6 bg-paper-dots px-4 py-4">
+      <h1 className="font-handwritten text-3xl text-[var(--color-ink)]">Your wishlist</h1>
+
       <PriceDropBanner count={unseenAlerts.length} />
 
       <PasteBox />
 
-      {items.length === 0 ? (
-        <p className="text-sm text-gray-500">
-          Nothing here yet — paste a product link above to add your first item.
-        </p>
-      ) : (
-        <ul>
-          {items.map((item) => (
-            <ItemCard
-              key={item.id}
-              item={item}
-              hasUnseenDrop={itemIdsWithUnseenDrop.has(item.id)}
-              actionSlot={
-                <form action={archiveItemAction}>
-                  <input type="hidden" name="itemId" value={item.id} />
-                  <button
-                    type="submit"
-                    className="text-sm text-gray-500 underline"
-                  >
-                    Archive
-                  </button>
-                </form>
-              }
-            />
-          ))}
-        </ul>
-      )}
+      <Clothesline items={clotheslineItems} />
     </div>
   );
 }

@@ -25,12 +25,13 @@ export function PasteBox() {
           required
           placeholder="Paste a product link…"
           disabled={pending}
-          className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm disabled:opacity-50"
+          className="flex-1 rounded-md border border-[var(--color-paper-dot)] bg-white px-3 py-2 text-sm text-[var(--color-ink)] disabled:opacity-50"
         />
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          style={{ background: "var(--color-ink)" }}
         >
           {pending ? "Adding…" : "Add"}
         </button>

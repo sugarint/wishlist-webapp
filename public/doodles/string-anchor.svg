@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <!-- Small knot/loop decorating each end of the clothesline where it
+       anchors to the screen edge. The line itself is drawn live in
+       Clothesline.tsx (it has to react to dragging), not as an image —
+       this is just the static end decoration. Replace with your own
+       drawing. -->
+  <circle cx="12" cy="10" r="6" stroke="currentColor" stroke-width="1.5"/>
+  <path d="M12 16v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

@@ -53,6 +53,12 @@ export async function setItemStatus(
   if (error) throw error;
 }
 
+/** Permanently removes an item (cascades to its listing/price history/alerts). */
+export async function deleteItem(db: DbClient, userId: string, itemId: string): Promise<void> {
+  const { error } = await db.from("items").delete().eq("id", itemId).eq("user_id", userId);
+  if (error) throw error;
+}
+
 export async function updateNote(
   db: DbClient,
   userId: string,

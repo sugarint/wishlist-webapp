@@ -5,7 +5,13 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/auth";
 import { createClient } from "@/lib/supabase/server";
 import { extractListingFromUrl, UnsafeUrlError } from "@/lib/addStore/extractListingFromUrl";
-import { createItem, seedBaselinePriceIfUnset, setItemStatus, updateNote } from "@/lib/db/items";
+import {
+  createItem,
+  deleteItem,
+  seedBaselinePriceIfUnset,
+  setItemStatus,
+  updateNote,
+} from "@/lib/db/items";
 import { createListing, setManualPrice } from "@/lib/db/listings";
 import { recordPriceHistory } from "@/lib/db/priceHistory";
 import { markAlertsSeen } from "@/lib/db/alerts";
@@ -152,6 +158,22 @@ export async function archiveItemAction(formData: FormData): Promise<void> {
 
   revalidatePath("/wishlist");
   revalidatePath("/archive");
+}
+
+/**
+ * Permanently deletes an item (the detail view confirms with the user
+ * before calling this — normal product UX, not a special gate). Takes a
+ * plain itemId rather than FormData: the detail view calls this directly
+ * from a click handler after its own confirm step, not via <form action>.
+ */
+export async function deleteItemAction(itemId: string): Promise<ActionResult> {
+  const user = await requireUser();
+  const db = await createClient();
+  await deleteItem(db, user.id, itemId);
+
+  revalidatePath("/wishlist");
+  revalidatePath("/archive");
+  return OK;
 }
 
 // Returns void, same reasoning as archiveItemAction — wired to a plain
